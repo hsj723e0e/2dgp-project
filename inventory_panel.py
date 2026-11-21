@@ -2,6 +2,7 @@
 
 import sdl2
 
+from exploration import GEAR_CATEGORIES
 from ui import ITEM_TIERS, TIER_COLORS, draw_item_icon, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect
 from workshop import EQUIPMENT, HEIGHT, MATERIALS, PERSONAL_EQUIPMENT, RESOURCE_ITEMS, WIDTH
 
@@ -9,10 +10,12 @@ from workshop import EQUIPMENT, HEIGHT, MATERIALS, PERSONAL_EQUIPMENT, RESOURCE_
 ITEM_NAMES = {entry.image: entry.name for entry in (*EQUIPMENT, *MATERIALS, *PERSONAL_EQUIPMENT)}
 SLOT_SIZE = 60
 SLOT_STEP = 64
-BAG_ORIGIN = (544, 482)
+BAG_ORIGIN = (324, 482)
+EQUIPMENT_ORIGIN = (656, 482)
+GEAR_LABELS = ('드릴', '우주복', '산소 장치')
 STORAGE_BAG_ORIGIN = (878, 500)
 CHEST_ORIGIN = (394, 500)
-CLOSE_BAG = (504, 152, 776, 200)
+CLOSE_BAG = (504, 142, 776, 180)
 CLOSE_STORAGE = (1035, 566, 1155, 610)
 SURFACE = (23, 38, 51)
 BORDER = (61, 79, 93)
@@ -36,7 +39,7 @@ def storage_recipe_bounds(index):
 
 
 def draw_grid(game, origin, items, columns, rows, selected_unit_id=None,
-              selected_unit_ids=(), eligible_unit_ids=None):
+              selected_unit_ids=(), eligible_unit_ids=None, selected_item_tokens=()):
     hovered = None
     selected_ids = set(selected_unit_ids)
     if selected_unit_id is not None:
@@ -49,6 +52,8 @@ def draw_grid(game, origin, items, columns, rows, selected_unit_id=None,
         active = contains(bounds, *game.mouse) and not disabled
         selected = (index < len(items) and items[index].unit_id is not None
                     and items[index].unit_id in selected_ids)
+        selected = selected or (index < len(items)
+                                and (items[index].image, items[index].unit_id) in selected_item_tokens)
         color = CYAN if active else BORDER
         border_width = 1
         if selected:
@@ -84,24 +89,70 @@ class InventoryPanel:
         self.game = game
 
     def handle_click(self, x, y):
+        game = self.game
         if contains(CLOSE_BAG, x, y):
-            self.game.close_panel()
+            game.close_panel()
+            return
+        expedition = game.expedition
+        if expedition.flying or expedition.outside:
+            game.feedback_success = False
+            game.feedback = '장비 교체는 우주선 안에서 이동을 마친 뒤 가능합니다.'
+            return
+        for index, category in enumerate(GEAR_CATEGORIES):
+            if contains(slot_bounds(EQUIPMENT_ORIGIN, index, 1), x, y):
+                if expedition.unequip_gear(category):
+                    game.feedback_success, game.feedback = True, '장비를 해제했습니다.'
+                return
+        for index, item in enumerate(game.state.inventory_items()):
+            if contains(slot_bounds(BAG_ORIGIN, index, 3), x, y):
+                if expedition.choose_gear(item):
+                    game.feedback_success = True
+                    game.feedback = ITEM_NAMES[item.image] + ' 착용 완료'
+                else:
+                    game.feedback_success = False
+                    game.feedback = '착용 가능한 장비를 선택하세요. 미니언 장비는 먼저 해제하세요.'
+                return
 
     def draw(self):
         game = self.game
         items = game.state.inventory_items()
+        equipped = game.expedition.equipped_items()
         fill_rect(0, 44, WIDTH, HEIGHT - 44, INK, 190)
-        fill_rect(438, 131, 404, 451, BORDER)
-        fill_rect(439, 132, 402, 449, INK)
-        game.text(477, 540, '캐릭터 인벤토리', 26)
-        game.text(544, 509, f'{len(items)} / 9', 22, GOLD)
-        hovered = draw_grid(game, BAG_ORIGIN, items, 3, 3)
-        if hovered:
-            game.text(477, 254, ITEM_NAMES[hovered.image], 18)
-            if hovered.level is not None:
-                game.text(477, 224, f'강화 +{hovered.level}', 18, GOLD)
+        fill_rect(270, 131, 740, 451, BORDER)
+        fill_rect(271, 132, 738, 449, INK)
+        game.text(308, 540, '캐릭터 인벤토리', 26)
+        game.text(324, 509, '가방', 22)
+        game.text(448, 509, f'{len(items)} / 9', 22, GOLD)
+        hovered = draw_grid(game, BAG_ORIGIN, items, 3, 3,
+                            selected_item_tokens={(item.image, item.unit_id) for item in equipped.values()})
+        fill_rect(600, 280, 1, 240, BORDER)
+        game.text(656, 509, '착용 장비', 22)
+        for index, (category, label) in enumerate(zip(GEAR_CATEGORIES, GEAR_LABELS)):
+            left, bottom, right, top = slot_bounds(EQUIPMENT_ORIGIN, index, 1)
+            item = equipped.get(category)
+            active = contains((left, bottom, right, top), *game.mouse)
+            fill_rect(left, bottom, SLOT_SIZE, SLOT_SIZE, GOLD if active else BORDER)
+            fill_rect(left + 2, bottom + 2, SLOT_SIZE - 4, SLOT_SIZE - 4, SURFACE)
+            game.text(right + 16, top - 13, label, 18, MUTED)
+            if item:
+                draw_item_icon(game, item.image, left + 30, bottom + 30,
+                               SLOT_SIZE - 4, SLOT_SIZE - 4, framed=False)
+                fill_rect(left + 23, bottom + 2, 35, 20, INK)
+                game.text(left + 27, bottom + 12, f'+{item.level}', 15, GOLD)
+                game.text(right + 16, bottom + 17, ITEM_NAMES[item.image], 15, CYAN)
+                if active:
+                    hovered = item
             else:
-                game.text(477, 224, f'보유 {hovered.quantity}', 18, CYAN)
+                game.text(right + 16, bottom + 17, '미착용', 15, MUTED)
+        if hovered:
+            game.text(308, 278, ITEM_NAMES[hovered.image], 18)
+            if hovered.level is not None:
+                game.text(308, 254, f'강화 +{hovered.level}', 18, GOLD)
+            else:
+                game.text(308, 254, f'보유 {hovered.quantity}', 18, CYAN)
+        game.text(308, 230, '가방 장비 클릭 · 착용 / 착용 칸 클릭 · 해제', 15, MUTED)
+        if game.feedback:
+            game.text(308, 205, game.feedback, 15, CYAN if game.feedback_success else RED)
         game.draw_button(CLOSE_BAG, '닫기')
 
 

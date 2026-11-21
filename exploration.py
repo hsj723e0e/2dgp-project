@@ -110,12 +110,22 @@ class Expedition:
             return False
         if item not in self.state.inventory_items():
             return False
-        self.loadout[parts[1]] = (item.image, item.unit_id)
+        token = (item.image, item.unit_id)
+        if any(token in minion.loadout.values() for minion in self.state.minions):
+            return False
+        self.loadout[parts[1]] = token
         return True
+
+    def unequip_gear(self, category):
+        if self.flying or self.outside or self.state.session_over:
+            return False
+        return self.loadout.pop(category, None) is not None
 
     def equipped_items(self):
         available = {(item.image, item.unit_id): item for item in self.state.inventory_items()}
-        return {category: available[token] for category, token in self.loadout.items() if token in available}
+        reserved = {token for minion in self.state.minions for token in minion.loadout.values()}
+        return {category: available[token] for category, token in self.loadout.items()
+                if token in available and token not in reserved}
 
     def launch_status(self):
         if self.state.session_over:
@@ -125,7 +135,7 @@ class Expedition:
         if self.outside:
             return False, '먼저 우주선으로 돌아오세요.'
         if len(self.equipped_items()) != 3:
-            return False, '가방에서 드릴·우주복·산소 장치를 각각 선택하세요.'
+            return False, '인벤토리의 착용 칸에 드릴·우주복·산소 장치를 장착하세요.'
         return True, ''
 
     def launch(self):

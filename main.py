@@ -9,6 +9,8 @@ from time import perf_counter
 from pico2d import pico2d as p2
 import sdl2
 
+from minion_panel import MinionPanel
+from minion_view import MinionView
 from inventory_panel import InventoryPanel, MaterialStoragePanel, StoragePanel
 from workbench_panel import WorkbenchPanel
 from customer_board import CustomerBoard
@@ -88,10 +90,13 @@ class Game:
         self.running = True
         self.active_station = None
         self.inventory_open = False
+        self.selected_minion = None
         self.selected_entry = 0
         self.mouse = (0, 0)
         self.feedback = ""
         self.feedback_success = True
+        self.minion_panel = MinionPanel(self)
+        self.minion_view = MinionView(self)
         self.inventory_panel = InventoryPanel(self)
         self.storage_panel = StoragePanel(self)
         self.material_storage_panel = MaterialStoragePanel(self)
@@ -112,6 +117,7 @@ class Game:
         self.player = Player()
         self.active_station = None
         self.inventory_open = False
+        self.selected_minion = None
         self.selected_entry = 0
         self.feedback = ""
         self.feedback_success = True
@@ -128,6 +134,7 @@ class Game:
         self.workbench_panel.reset()
         self.active_station = None
         self.inventory_open = False
+        self.selected_minion = None
         self.feedback = ""
 
     def select_entry(self, index):
@@ -138,7 +145,7 @@ class Game:
         self.feedback = ""
 
     def interact(self):
-        if self.active_station or self.inventory_open:
+        if self.active_station or self.inventory_open or self.selected_minion is not None:
             self.close_panel()
             return
         self.active_station = nearest_station(self.player)
@@ -167,6 +174,14 @@ class Game:
                 self.result_screen.handle_event(event)
             elif self.expedition.outside:
                 self.surface_view.handle_event(event)
+            elif self.selected_minion is not None:
+                if event.type == sdl2.SDL_KEYDOWN and event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE):
+                    self.close_panel()
+                elif event.type == sdl2.SDL_MOUSEMOTION:
+                    self.mouse = event.x, HEIGHT - event.y
+                elif event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT:
+                    self.mouse = event.x, HEIGHT - event.y
+                    self.minion_panel.handle_click(*self.mouse)
             elif self.navigation_open:
                 self.flight_panel.handle_event(event)
             elif event.type == sdl2.SDL_KEYDOWN:
@@ -201,6 +216,13 @@ class Game:
                 self.handle_click(*self.mouse, button=event.button, shift=shift)
 
     def handle_click(self, x, y, button=sdl2.SDL_BUTTON_LEFT, shift=False):
+        if self.selected_minion is not None:
+            if button == sdl2.SDL_BUTTON_LEFT:
+                self.minion_panel.handle_click(x, y)
+            return
+        if (not self.active_station and not self.inventory_open and not self.navigation_open
+                and button == sdl2.SDL_BUTTON_LEFT and self.minion_view.handle_click(x, y)):
+            return
         if (not self.active_station and not self.inventory_open
                 and button == sdl2.SDL_BUTTON_LEFT and contains(NAV_BUTTON, x, y)):
             self.navigation_open = True
@@ -288,7 +310,7 @@ class Game:
             if not self.expedition.outside:
                 self.inventory_open = False
             return
-        if self.active_station or self.inventory_open or self.navigation_open:
+        if self.active_station or self.inventory_open or self.navigation_open or self.selected_minion is not None:
             return
         dx, dy, _ = self.movement_input()
         self.player.update(dx, dy, dt, WALKABLE_ROOM, OBSTACLES)
@@ -404,6 +426,7 @@ class Game:
         else:
             self.order_sign.draw(sign_x, sign_y + sign_height / 2 - 6, sign_width, sign_height)
             self.player.draw(self.player_sheet)
+        self.minion_view.draw()
         self.draw_station_labels()
         fill_rect(18, 665, 282, 39, INK, 225)
         self.text(34, 686, "나만의 우주공방", 22)
@@ -451,7 +474,9 @@ class Game:
             completed = len(self.state.rentals) - active
             fill_rect(1044, 628, 218, 29, INK, 240)
             self.text(1055, 643, f"대여 {active}건 · 결과 {completed}건", 15, GOLD)
-        if self.navigation_open:
+        if self.selected_minion is not None:
+            self.minion_panel.draw()
+        elif self.navigation_open:
             self.flight_panel.draw()
         else:
             if not self.active_station and not self.inventory_open:

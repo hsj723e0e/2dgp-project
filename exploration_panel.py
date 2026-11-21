@@ -6,7 +6,7 @@ import sdl2
 from pico2d import pico2d as p2
 
 from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS
-from inventory_panel import ITEM_NAMES, draw_grid, slot_bounds
+from inventory_panel import ITEM_NAMES
 from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
 
@@ -14,7 +14,6 @@ NAV_BUTTON = (1020, 578, 1240, 618)
 NAV_CLOSE = (1020, 576, 1145, 620)
 LAUNCH = (140, 119, 370, 167)
 DISEMBARK = (400, 119, 630, 167)
-FLIGHT_BAG = (800, 480)
 OUTSIDE_BAG = (1040, 646, 1230, 686)
 
 
@@ -64,10 +63,6 @@ class FlightPanel:
                 if contains(planet_bounds(index), x, y):
                     expedition.destination = planet
                     return
-            for index, item in enumerate(game.state.inventory_items()):
-                if contains(slot_bounds(FLIGHT_BAG, index, 3), x, y):
-                    expedition.choose_gear(item)
-                    return
 
     def draw(self):
         game = self.game
@@ -88,19 +83,21 @@ class FlightPanel:
             game.text(right-54, top-22, f'{planet.flight_seconds}초', 15, MUTED)
             for offset, resource in enumerate(planet.resources):
                 draw_item_icon(game, resource, left+28+offset*44, bottom+26, 34, 34)
-        game.text(750, 552, '가방에서 탐사 장비 선택', 22)
-        draw_grid(game, FLIGHT_BAG, game.state.inventory_items(), 3, 3,
-                  selected_unit_ids=[token[1] for token in expedition.loadout.values() if token[1] is not None])
+        game.text(750, 552, '착용 중인 탐사 장비', 22)
+        game.text(750, 518, '장비 변경은 캐릭터 인벤토리에서', 15, MUTED)
         items = expedition.equipped_items()
         for index, (category, label) in enumerate(zip(GEAR_CATEGORIES, ('드릴', '우주복', '산소 장치'))):
-            y = 250-index*43
-            game.text(750, y, label, 18, MUTED)
+            top = 480 - index * 100
             item = items.get(category)
+            fill_rect(750, top - 64, 64, 64, (61, 79, 93))
+            fill_rect(752, top - 62, 60, 60, INK)
+            game.text(834, top - 14, label, 18, MUTED)
             if item:
-                draw_item_icon(game, item.image, 864, y, 34, 34)
-                game.text(889, y, ITEM_NAMES[item.image], 15, CYAN)
+                draw_item_icon(game, item.image, 782, top - 32, 60, 60, framed=False)
+                game.text(834, top - 44, ITEM_NAMES[item.image], 15, CYAN)
+                game.text(1070, top - 44, f'+{item.level}', 15, GOLD)
             else:
-                game.text(856, y, '선택 필요', 18, RED)
+                game.text(834, top - 44, '미착용', 18, RED)
         allowed, reason = expedition.launch_status()
         game.draw_button(LAUNCH, '비행 시작', allowed)
         game.draw_button(DISEMBARK, '우주선 밖으로', allowed and expedition.planet is not None)
