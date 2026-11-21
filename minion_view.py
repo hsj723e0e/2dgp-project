@@ -27,6 +27,7 @@ def draw_minion(game, index, x, y, scale=1):
             if edge and (px // 2 + py // 2) % 4 < 2:
                 fill_rect(x + px * scale, y + py * scale, 2 * scale, 2 * scale, CYAN, 190)
         return
+    fill_rect(x - 20 * scale, y, 40 * scale, 4 * scale, INK, 110)
     color = COLORS[index]
     for left, bottom, width, height in BODY_PARTS:
         fill_rect(x + left * scale, y + bottom * scale, width * scale, height * scale, INK)
@@ -37,6 +38,23 @@ def draw_minion(game, index, x, y, scale=1):
         fill_rect(x + offset * scale, y + 43 * scale, 3 * scale, 3 * scale, CYAN)
     fill_rect(x - 5 * scale, y + 22 * scale, 10 * scale, 8 * scale, INK)
     fill_rect(x - 2 * scale, y + 24 * scale, 4 * scale, 4 * scale, CYAN)
+    equipped = minion.equipped_items(game.state)
+    suit = equipped.get('suit')
+    if suit is not None:
+        game.icons[suit.image].draw(x, y + 33 * scale, 52 * scale, 70 * scale)
+        # The glowing eyes keep the companion identifiable inside the helmet.
+        for offset in (-4, 2):
+            fill_rect(x + offset * scale, y + 52 * scale, 2 * scale, 2 * scale, CYAN)
+    oxygen = equipped.get('oxygen')
+    if oxygen is not None:
+        game.icons[oxygen.image].draw(x - 19 * scale, y + 25 * scale,
+                                      22 * scale, 38 * scale)
+    drill = equipped.get('drill')
+    if drill is not None:
+        fill_rect(x + 10 * scale, y + 24 * scale, 15 * scale, 5 * scale, color)
+        game.icons[drill.image].draw(x + 29 * scale, y + 25 * scale,
+                                    43 * scale, 34 * scale)
+        fill_rect(x + 22 * scale, y + 21 * scale, 4 * scale, 5 * scale, color)
 
 
 class MinionView:
