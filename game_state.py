@@ -6,6 +6,8 @@ from math import isfinite
 import random
 from time import monotonic
 
+from minions import Minion, MINION_PRICES, GEAR_CATEGORIES
+
 from orders import (
     ADVANCED_EQUIPMENT, CUSTOMER_NAMES, INFORMATION_PRICE, MARKET_EVENTS, MARKET_INTERVAL,
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
@@ -99,6 +101,7 @@ class GameState:
     def __init__(self, clock=monotonic, rng=None, session_duration=SESSION_DURATION, starter_equipment=False):
         if not isfinite(session_duration) or session_duration <= 0:
             raise ValueError("Session duration must be a positive finite number")
+        self.minions = [Minion(price) for price in MINION_PRICES]
         self.coins = 100
         self.materials = {name: 0 for name in MATERIAL_PRICES}
         self.equipment = {entry.image: 0 for entry in EQUIPMENT}
@@ -127,6 +130,44 @@ class GameState:
         if starter_equipment:
             for entry in EQUIPMENT[:3]:
                 self.add_equipment(entry.image, 1)
+
+    def buy_minion(self, index):
+        if self.session_over:
+            return False, '운영 시간이 종료되었습니다.'
+        if type(index) is not int or not 0 <= index < len(self.minions):
+            return False, '미니언을 선택하세요.'
+        minion = self.minions[index]
+        if minion.owned:
+            return False, '이미 구매한 미니언입니다.'
+        if self.coins < minion.price:
+            return False, '코인이 부족합니다.'
+        self.coins -= minion.price
+        minion.owned = True
+        return True, f'미니언 {index + 1}을 구매했습니다.'
+
+    def equip_minion(self, index, item):
+        if self.session_over:
+            return False, '운영 시간이 종료되었습니다.'
+        if type(index) is not int or not 0 <= index < len(self.minions) or not self.minions[index].owned:
+            return False, '먼저 미니언을 구매하세요.'
+        parts = item.image.split('_')
+        if len(parts) < 3 or parts[0] != 'eq' or parts[1] not in GEAR_CATEGORIES:
+            return False, '드릴·우주복·산소 장치만 착용할 수 있습니다.'
+        if item not in self.inventory_items():
+            return False, '가방에 있는 장비를 선택하세요.'
+        token = (item.image, item.unit_id)
+        for other_index, minion in enumerate(self.minions):
+            if other_index != index and token in minion.loadout.values():
+                return False, '다른 미니언이 착용 중인 장비입니다.'
+        self.minions[index].loadout[parts[1]] = token
+        return True, '미니언에게 장비를 착용시켰습니다.'
+
+    def unequip_minion(self, index, category):
+        if self.session_over or type(index) is not int or not 0 <= index < len(self.minions):
+            return False, '장비를 해제할 수 없습니다.'
+        if self.minions[index].loadout.pop(category, None) is None:
+            return False, '착용한 장비가 없습니다.'
+        return True, '미니언의 장비를 해제했습니다.'
 
     @property
     def session_remaining(self):
@@ -341,6 +382,10 @@ class GameState:
 
     def take_units(self, units):
         for unit in units:
+            token = (unit.equipment, unit.identifier)
+            for minion in self.minions:
+                minion.loadout = {category: equipped for category, equipped in minion.loadout.items()
+                                  if equipped != token}
             self.equipment_units[unit.equipment].remove(unit)
             self.equipment[unit.equipment] -= 1
 
