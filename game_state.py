@@ -14,14 +14,13 @@ from orders import (
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
 from exploration import RARE_DROP_COOLDOWNS
+from gear_balance import MAX_ENHANCEMENT, enhancement_cost, PERSONAL_CHIPS, performance
 
 
 MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
 CUSTOMER_INTERVAL = 8
-MAX_ENHANCEMENT = 13
 PERSONAL_CORE_COST = 6
 PERSONAL_CRAFT_SECONDS = 20
-PERSONAL_CHIP_COST = 3
 PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
 INVENTORY_CAPACITY = 9
@@ -96,10 +95,11 @@ def transfer_quantity(available, requested):
 
 
 def basic_upgrade_cost(unit):
-    base_cost = 8 if unit.equipment.endswith("_01") else 12
-    if unit.equipment in ADVANCED_EQUIPMENT:
-        base_cost = 18
-    return base_cost * (unit.level + 1)
+    return enhancement_cost(unit.equipment,unit.level)
+
+
+def personal_upgrade_cost(level):
+    return PERSONAL_CHIPS[min(4,max(0,level))]
 
 
 def rental_success_probability(units):
@@ -556,22 +556,25 @@ class GameState:
         if equipment not in self.personal_equipment or self.personal_equipment[equipment] is None:
             return False, "먼저 개인 장비를 제작하세요."
         if self.personal_equipment[equipment] >= MAX_ENHANCEMENT:
-            return False, "최대 강화 +13에 도달했습니다."
-        if self.rewards["item_chip"] < PERSONAL_CHIP_COST:
+            return False, "최대 강화 +5에 도달했습니다."
+        if self.rewards["item_chip"] < personal_upgrade_cost(self.personal_equipment[equipment]):
             return False, "정밀제어칩이 부족합니다."
+        if self.coins < enhancement_cost(equipment,self.personal_equipment[equipment]):
+            return False, '강화할 코인이 부족합니다.'
         return True, ""
 
     def enhance_personal(self, equipment):
         available, reason = self.personal_upgrade_status(equipment)
         if not available:
             return False, reason
-        self.rewards["item_chip"] -= PERSONAL_CHIP_COST
+        self.coins -= enhancement_cost(equipment,self.personal_equipment[equipment])
+        self.rewards["item_chip"] -= personal_upgrade_cost(self.personal_equipment[equipment])
         self.personal_equipment[equipment] += 1
         return True, f"개인 장비를 +{self.personal_equipment[equipment]}로 강화했습니다."
 
     def personal_performance(self, equipment):
         level = self.personal_equipment[equipment]
-        return None if level is None else 100 + level * 10
+        return None if level is None else performance(equipment,level)
 
     @property
     def next_customer_in(self):

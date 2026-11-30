@@ -115,7 +115,7 @@ def step_enemies(exp, player, dt):
                 alien.hit_applied=True
                 tx,ty=alien.attack_target
                 angle=atan2(ty-alien.y,tx-alien.x)
-                damage=13+profile.tier*4
+                damage=30 if alien.species=='sun' else 13+profile.tier*4
                 if profile.attack in ('acid','homing'):
                     speed=160 if profile.attack=='acid' else 125
                     exp.missiles.append(Missile(alien.x,alien.y,cos(angle)*speed,sin(angle)*speed,
@@ -135,7 +135,7 @@ def step_enemies(exp, player, dt):
         reach={'acid':270,'homing':300,'lightning':300,'flame':160,'spin':125,'slam':160,'nova':190,'dash':240}[profile.attack]
         if distance<=reach and now>=alien.attack_at:
             alien.attack_started_at=now; alien.attack_target=(player.x,player.y); alien.hit_applied=False
-            alien.attack_at=now+max(1.6,3-profile.tier*.12)
+            alien.attack_at=now+(3.2 if alien.species=='sun' else max(1.6,3-profile.tier*.12))
         elif alien.alert_until>now and distance>reach*.8:
             travel=min(distance-reach*.8,dt*(50+profile.tier*7))
             alien.x+=(player.x-alien.x)/distance*travel; alien.y+=(player.y-alien.y)/distance*travel

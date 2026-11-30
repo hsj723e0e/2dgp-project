@@ -11,6 +11,7 @@ from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS, MINION_RARE_CHA
 from inventory_panel import ITEM_NAMES
 from surface_assets import ORE_ROWS
 from biomes import BIOMES
+from enemy_vfx import draw_enemy_vfx
 from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
 
@@ -117,15 +118,6 @@ class FlightPanel:
             game.text(140, 207, reason or '목적지를 선택하고 비행을 시작하세요.', 15, MUTED)
         if expedition.notice:
             game.text(140, 96, expedition.notice, 15, GOLD)
-
-
-def ring(x, y, radius, color):
-    sdl2.SDL_SetRenderDrawColor(p2.renderer, *color, 230)
-    for index in range(32):
-        start = tau*index/32
-        end = tau*(index+1)/32
-        sdl2.SDL_RenderDrawLine(p2.renderer, int(x+cos(start)*radius), int(720-y-sin(start)*radius),
-                              int(x+cos(end)*radius), int(720-y-sin(end)*radius))
 
 
 class SurfaceView:
@@ -294,11 +286,7 @@ class SurfaceView:
         for _, kind, item in sorted(props, key=lambda row: row[0], reverse=True):
             self.draw_prop(kind, item)
         self.draw_gas(foreground=True)
-        for shot in expedition.missiles:
-            ring(shot.x, shot.y, 13, CYAN if shot.kind == 'homing' else GOLD)
-        for strike in expedition.strikes:
-            if not strike.hit:
-                ring(strike.x, strike.y, strike.radius, GOLD)
+        draw_enemy_vfx(game)
         for effect in expedition.effects:
             scale = {'dirt-explosion': 0.7, 'small-explosion': 1.25}.get(effect.name, 0.85)
             game.surface_effects[effect.name].draw(expedition.surface_time - effect.started_at,

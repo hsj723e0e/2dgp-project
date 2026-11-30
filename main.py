@@ -73,7 +73,10 @@ class Game:
         self.monster_sprites = {name: SpriteAtlas(ASSETS / ('monsters_'+name)) for name in ('inner','middle','outer')}
         self.cracked_ores = SpriteAtlas(ASSETS / 'explore_ore_cracked')
         self.surface_effects = {name: SpriteAtlas(ASSETS / 'pixelfx' / name)
-                                for name in ('geyser', 'poison-cloud', 'claw-swipe', 'hit-spark', 'dirt-explosion', 'small-explosion', 'charge-up', 'ice-crystal')}
+                                for name in ('geyser', 'poison-cloud', 'claw-swipe',
+                                             'hit-spark', 'dirt-explosion', 'small-explosion', 'charge-up','lightning-strike',
+                                             'plasma-ball','spirit-flame','fire-breath','ice-crystal','ice-spikes',
+                                             'ground-slam','spin-slash','flame-pillar')}
         self.mining_meters = {kind: p2.load_image(str(ASSETS / f"ui_mining_{kind}.png"))
                               for kind in ("health", "oxygen")}
         self.drill_sound = p2.load_wav(str(ASSETS / "explore_drill.wav")) if p2.audio_on else None

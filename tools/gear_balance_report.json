@@ -1,0 +1,113 @@
+{
+  "scope": "Deterministic stat and combat boundaries; not a human playtest or a full campaign completion simulation",
+  "recommended": [
+    {
+      "planet": "earth",
+      "tier": 1,
+      "level": 0,
+      "drill_power": 1.0,
+      "damage_taken": 10.0,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 100.0,
+      "oxygen_per_second": 1.0,
+      "oxygen_seconds": 100.0,
+      "ore_seconds_before_special_rules": 1.6
+    },
+    {
+      "planet": "venus",
+      "tier": 2,
+      "level": 0,
+      "drill_power": 1.6,
+      "damage_taken": 12.58,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 125.0,
+      "oxygen_per_second": 1.08,
+      "oxygen_seconds": 115.7,
+      "ore_seconds_before_special_rules": 1.35
+    },
+    {
+      "planet": "mars",
+      "tier": 2,
+      "level": 0,
+      "drill_power": 1.6,
+      "damage_taken": 12.58,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 125.0,
+      "oxygen_per_second": 1.08,
+      "oxygen_seconds": 115.7,
+      "ore_seconds_before_special_rules": 1.35
+    },
+    {
+      "planet": "mercury",
+      "tier": 2,
+      "level": 0,
+      "drill_power": 1.6,
+      "damage_taken": 15.54,
+      "hits_to_kill": 4,
+      "oxygen_capacity": 125.0,
+      "oxygen_per_second": 1.26,
+      "oxygen_seconds": 99.2,
+      "ore_seconds_before_special_rules": 1.6
+    },
+    {
+      "planet": "jupiter",
+      "tier": 3,
+      "level": 0,
+      "drill_power": 2.6,
+      "damage_taken": 12.5,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 150.0,
+      "oxygen_per_second": 1.326,
+      "oxygen_seconds": 113.1,
+      "ore_seconds_before_special_rules": 1.231
+    },
+    {
+      "planet": "saturn",
+      "tier": 3,
+      "level": 0,
+      "drill_power": 2.6,
+      "damage_taken": 14.5,
+      "hits_to_kill": 4,
+      "oxygen_capacity": 150.0,
+      "oxygen_per_second": 1.482,
+      "oxygen_seconds": 101.2,
+      "ore_seconds_before_special_rules": 1.538
+    },
+    {
+      "planet": "uranus",
+      "tier": 3,
+      "level": 3,
+      "drill_power": 4.2,
+      "damage_taken": 9.9,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 200.0,
+      "oxygen_per_second": 1.408,
+      "oxygen_seconds": 142.0,
+      "ore_seconds_before_special_rules": 1.143
+    },
+    {
+      "planet": "neptune",
+      "tier": 3,
+      "level": 3,
+      "drill_power": 4.2,
+      "damage_taken": 11.1,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 200.0,
+      "oxygen_per_second": 1.536,
+      "oxygen_seconds": 130.2,
+      "ore_seconds_before_special_rules": 1.371
+    },
+    {
+      "planet": "sun",
+      "tier": 4,
+      "level": 3,
+      "drill_power": 5.8,
+      "damage_taken": 5.4,
+      "hits_to_kill": 3,
+      "oxygen_capacity": 250.0,
+      "oxygen_per_second": 1.56,
+      "oxygen_seconds": 160.3,
+      "ore_seconds_before_special_rules": 1.159
+    }
+  ]
+}

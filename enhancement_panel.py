@@ -133,7 +133,7 @@ class EnhancementPanel:
         maximum = unit.level == MAX_ENHANCEMENT
         quantity_badge(game, 850, 279, f"+{min(MAX_ENHANCEMENT, unit.level + 1)}", "최대" if maximum else "다음", GOLD, 144)
         if maximum:
-            game.text(654, 237, "최대 강화 +13", 18, GOLD)
+            game.text(654, 237, "최대 강화 +5", 18, GOLD)
         else:
             game.text(654, 237, "강화 비용", 18, MUTED)
             fill_rect(755, 218, 112, 36, (53, 45, 30))

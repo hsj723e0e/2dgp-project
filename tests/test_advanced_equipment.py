@@ -50,11 +50,11 @@ class AdvancedEquipmentTests(unittest.TestCase):
         for equipment in ADVANCED_EQUIPMENT:
             self.state.add_equipment(equipment, 1)
             unit = self.state.available_units(equipment)[0]
-            self.assertEqual(basic_upgrade_cost(unit), 18)
+            self.assertEqual(basic_upgrade_cost(unit), 60)
             self.state.coins = 999
             self.assertTrue(self.state.enhance_basic(equipment, unit.identifier)[0])
             self.assertEqual(unit.level, 1)
-            self.assertEqual(basic_upgrade_cost(unit), 36)
+            self.assertEqual(basic_upgrade_cost(unit), 90)
             self.assertTrue(self.state.store_equipment(equipment, unit.identifier)[0])
             self.assertIs(self.state.storage_units[equipment][0], unit)
             self.assertTrue(self.state.withdraw_equipment(equipment, unit.identifier)[0])

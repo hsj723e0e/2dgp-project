@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from math import atan2, hypot, pi
 
 from player import Rect
+from gear_balance import gear_stat, PLANET_OXYGEN
 from biomes import BIOMES, LAYOUTS, mining_factor, step_enemies, enemy_positions
 
 
@@ -250,9 +251,10 @@ class Expedition:
         items = self.equipped_items()
         self.active_loadout = items
         drill, suit, oxygen = (items[category] for category in GEAR_CATEGORIES)
-        self.drill_power = 1 + (gear_rank(drill.image) - 1) * 0.55 + (drill.level or 0) * 0.04
-        self.armor = 1 / (1 + (gear_rank(suit.image) - 1) * 0.25 + (suit.level or 0) * 0.035)
-        self.max_oxygen = 90 + gear_rank(oxygen.image) * 35 + (oxygen.level or 0) * 4
+        self.drill_power = gear_stat(drill.image,drill.level,'drill')
+        self.armor = gear_stat(suit.image,suit.level,'armor')
+        self.max_oxygen = gear_stat(oxygen.image,oxygen.level,'oxygen')
+        self.oxygen_drain = PLANET_OXYGEN[self.planet.image]*gear_stat(oxygen.image,oxygen.level,'drain')
         self.oxygen = float(self.max_oxygen)
         self.health = 100.0
         self.outside = True
@@ -408,7 +410,7 @@ class Expedition:
         self.effects = [effect for effect in self.effects
                         if self.surface_time < effect.started_at + effect.duration]
         self.update_player_attack(player)
-        self.oxygen = max(0.0, self.oxygen - dt * (1 + self.planet.danger * 0.16))
+        self.oxygen = max(0.0, self.oxygen - dt * self.oxygen_drain)
         if self.oxygen <= 0:
             self.health = max(0.0, self.health - 9 * dt)
         previous_node = self.mining_node

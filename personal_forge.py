@@ -1,7 +1,8 @@
 """Personal gear recipe slots and explicit selection of consumed equipment."""
 from math import ceil
+from gear_balance import MAX_ENHANCEMENT, enhancement_cost, performance
 from inventory_panel import draw_grid, slot_bounds
-from game_state import MAX_ENHANCEMENT, PERSONAL_CORE_COST, PERSONAL_CRAFT_SECONDS, PERSONAL_CHIP_COST
+from game_state import PERSONAL_CORE_COST, PERSONAL_CRAFT_SECONDS, personal_upgrade_cost
 from ui import CYAN, GOLD, INK, MUTED, fill_rect, draw_item_icon, quantity_badge
 from workshop import PERSONAL_EQUIPMENT, EQUIPMENT
 
@@ -127,14 +128,17 @@ class PersonalForge:
             if level < MAX_ENHANCEMENT:
                 draw_item_icon(game, 'item_chip', 327, 280, 36, 36)
                 game.text(358, 280, '강화 비용', 18, MUTED)
-                game.text(472, 280, str(PERSONAL_CHIP_COST), 26, GOLD)
+                game.text(472, 280, str(personal_upgrade_cost(level)), 26, GOLD)
+                draw_item_icon(game,'coins',327,242,36,36)
+                game.text(358,242,'코인',18,MUTED)
+                game.text(472,242,str(enhancement_cost(self.equipment,level)),26,GOLD)
                 game.text(300, 210, '정밀제어칩 보유', 18, MUTED)
                 game.text(490, 210, str(state.rewards['item_chip']), 26, CYAN)
-                game.text(300, 180, f'성능 {100+level*10}% → {100+min(MAX_ENHANCEMENT,level+1)*10}%', 18, CYAN)
+                game.text(300, 180, f'성능 {performance(self.equipment,level)}% → {performance(self.equipment,min(MAX_ENHANCEMENT,level+1))}%', 18, CYAN)
             else:
-                game.text(320,270,'최대 강화 +13에 도달했습니다.',18,GOLD)
+                game.text(320,270,'최대 강화 +5에 도달했습니다.',18,GOLD)
             available, reason = state.personal_upgrade_status(self.equipment)
-            game.draw_button(ACTION, '개인 장비 강화' if level < MAX_ENHANCEMENT else '최대 강화 +13', available)
+            game.draw_button(ACTION, '개인 장비 강화' if level < MAX_ENHANCEMENT else '최대 강화 +5', available)
             return
         recipe = (*state.personal_recipe(self.equipment), 'item_core')
         for index, image in enumerate(recipe):
