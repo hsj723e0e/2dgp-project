@@ -26,11 +26,11 @@ class CustomerEffectsView:
             self.banner.draw(740, y, 570, 72)
             sale = kind == 'sale_boost'
             icon = 'coins' if sale else 'item_secret'
-            game.icons[icon].draw(526, y+2, 36, 36)
+            game.icons[icon].draw(513, y, 36, 36)
             title = '판매 가격 1.2배 상승' if sale else '대여 성공 확률 100%'
             remaining = ceil(state.customer_effect_remaining(kind))
-            game.text(565, y+12, title, 18, GOLD if sale else CYAN)
-            game.text(568, y-12, f'60초 효과 적용 · 남은 {remaining}초', 15, MUTED)
+            game.text(574, y+9, title, 18, GOLD if sale else CYAN)
+            game.text(574, y-12, f'60초 효과 적용 · 남은 {remaining}초', 15, MUTED)
         opened = state.customer_effect_notices.get('rental_guarantee')
         if opened is not None and 0 <= now-opened < 2.2:
             age = now-opened
