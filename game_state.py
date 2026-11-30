@@ -1,20 +1,20 @@
-"""Session currency, inventory, and the workbench's single crafting job."""
+"""Session currency, inventory, and four independent crafting workbenches."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from collections import Counter
 from math import isfinite
 import random
 from time import monotonic
 
 from minions import Minion, MinionDispatch, MINION_PRICES, GEAR_CATEGORIES, plan_dispatch
+from exploration import PLANETS, RARE_DROP_COOLDOWNS, MINION_RARE_CHANCE_SCALE, gear_rank
 
 from orders import (
     ADVANCED_EQUIPMENT, CUSTOMER_NAMES, CUSTOMER_WEIGHTS, EARLY_CUSTOMER_WEIGHTS,
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
-from exploration import PLANETS, RARE_DROP_COOLDOWNS, MINION_RARE_CHANCE_SCALE
-from gear_balance import MAX_ENHANCEMENT, enhancement_cost, PERSONAL_CHIPS, performance
+from gear_balance import MAX_ENHANCEMENT, gear_stat, enhancement_cost, PERSONAL_CHIPS, performance
 
 
 MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
@@ -25,6 +25,7 @@ PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
 INVENTORY_CAPACITY = 9
 CHEST_CAPACITY = 28
+WORKBENCH_PRICES = (100, 1000, 2000, 5000)
 ORDER_BOARD_CORE_COSTS = (0, 5, 10)
 
 
@@ -58,6 +59,15 @@ class OrderBoardSlot:
 class CraftJob:
     equipment: str
     ready_at: float
+
+
+@dataclass
+class WorkbenchSlot:
+    unlocked: bool = False
+    job: CraftJob | None = None
+    staged_equipment: str | None = None
+    staged_materials: dict = field(default_factory=dict)
+    recipe_index: int = 0
 
 
 @dataclass
@@ -118,9 +128,8 @@ class GameState:
         self.equipment_units = {entry.image: [] for entry in EQUIPMENT}
         self.storage_units = {entry.image: [] for entry in EQUIPMENT}
         self.next_unit_id = 1
-        self.job = None
-        self.staged_equipment = None
-        self.staged_materials = {}
+        self.workbench_slots = [WorkbenchSlot() for _ in WORKBENCH_PRICES]
+        self.selected_workbench = 0
         self.clock = clock
         self.rng = rng if rng is not None else random.Random()
         self.session_started_at = self.clock()
@@ -128,9 +137,9 @@ class GameState:
         self.rewards = {"item_chip": 0, "item_core": 0, "item_secret": 0}
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
-        self.rentals = []
         self.personal_jobs = {}
-        self.rare_next_at = {'item_chip': self.clock(), 'item_core': self.clock()}
+        self.rare_next_at = {"item_chip": self.clock(), "item_core": self.clock()}
+        self.rentals = []
         self.sale_boost_until = 0.0
         self.rental_guarantee_windows = []
         self.customer_effect_notices = {}
@@ -143,6 +152,7 @@ class GameState:
         self.sold_order_count = 0
         self.collected_equipment_count = 0
         if starter_equipment:
+            self.resource_storage.update(mat_01=8, mat_03=6)
             for entry in EQUIPMENT[:3]:
                 self.add_equipment(entry.image, 1)
 
@@ -179,6 +189,61 @@ class GameState:
         self.update_customers()
         return True, '추가 주문 게시판을 해제했습니다.'
 
+    @property
+    def job(self):
+        return self.workbench_slots[self.selected_workbench].job
+
+    @job.setter
+    def job(self, value):
+        self.workbench_slots[self.selected_workbench].job = value
+
+    @property
+    def staged_equipment(self):
+        return self.workbench_slots[self.selected_workbench].staged_equipment
+
+    @staged_equipment.setter
+    def staged_equipment(self, value):
+        self.workbench_slots[self.selected_workbench].staged_equipment = value
+
+    @property
+    def staged_materials(self):
+        return self.workbench_slots[self.selected_workbench].staged_materials
+
+    @property
+    def reserved_craft_materials(self):
+        reserved = Counter()
+        for slot in self.workbench_slots:
+            reserved.update(slot.staged_materials)
+        return reserved
+
+    def unlock_workbench(self, index):
+        if self.session_over:
+            return False, '운영 시간이 종료되었습니다.'
+        if type(index) is not int or not 0 <= index < len(self.workbench_slots):
+            return False, '작업대 슬롯을 선택하세요.'
+        slot = self.workbench_slots[index]
+        if slot.unlocked:
+            return False, '이미 잠금 해제된 작업대입니다.'
+        price = WORKBENCH_PRICES[index]
+        if self.coins < price:
+            return False, '코인이 부족합니다.'
+        self.coins -= price
+        slot.unlocked = True
+        return True, f'작업대 {index+1} 잠금 해제 완료'
+
+    def select_workbench(self, index):
+        if type(index) is not int or not 0 <= index < len(self.workbench_slots):
+            return False
+        self.selected_workbench = index
+        return True
+
+    def clear_all_craft_materials(self):
+        for slot in self.workbench_slots:
+            for material, quantity in tuple(slot.staged_materials.items()):
+                self.resource_inventory(material)[material] += quantity
+            slot.staged_materials.clear()
+            slot.staged_equipment = None
+
     def buy_minion(self, index):
         if self.session_over:
             return False, '운영 시간이 종료되었습니다.'
@@ -192,30 +257,6 @@ class GameState:
         self.coins -= minion.price
         minion.owned = True
         return True, f'미니언 {index + 1}을 구매했습니다.'
-
-    def try_rare_drop(self, planet, to_storage=False, chance_scale=1.0, at=None):
-        """Award one bonus; player and dispatch discoveries share a cooldown.
-
-        Rentals are the primary supply and do not consume this cooldown.
-        Historical dispatch deliveries must use their actual storage arrival time.
-        """
-        resource = planet.rare_resource
-        now = self.effective_time if at is None else at
-        if (self.result is not None or resource is None or now > self.effective_time
-                or now < self.rare_next_at[resource]):
-            return None
-        if not to_storage and (self.session_over or
-                (self.rewards[resource] == 0 and resource not in self.staged_materials
-                 and self.inventory_free == 0)):
-            return None
-        if self.rng.random() >= planet.rare_chance*chance_scale:
-            return None
-        if to_storage:
-            self.resource_storage[resource] += 1
-        elif not self.receive_resource(resource, 1):
-            return None
-        self.rare_next_at[resource] = now + RARE_DROP_COOLDOWNS[resource]
-        return resource
 
     def start_minion_dispatch(self, index, planet):
         self.update_minion_dispatches()
@@ -277,7 +318,7 @@ class GameState:
                 or now < self.rare_next_at[resource]):
             return None
         if not to_storage and (self.session_over or
-                (self.rewards[resource] == 0 and resource not in self.staged_materials
+                (self.rewards[resource] == 0 and resource not in self.reserved_craft_materials
                  and self.inventory_free == 0)):
             return None
         if self.rng.random() >= planet.rare_chance*chance_scale:
@@ -349,7 +390,7 @@ class GameState:
     def finish_session(self):
         if self.result is None and self.session_over:
             self.update_minion_dispatches()
-            self.clear_craft_materials()
+            self.clear_all_craft_materials()
             self.update_crafting()
             self.update_rentals()
             self.result = SessionResult(
@@ -368,7 +409,7 @@ class GameState:
             return False, "운영 시간이 종료되었습니다."
         self.coins = 999
         missing = [material for material in MATERIAL_PRICES
-                   if self.materials[material] == 0 and material not in self.staged_materials]
+                   if self.materials[material] == 0 and material not in self.reserved_craft_materials]
         needed = max(0, len(missing) - self.inventory_free)
         to_store = []
         for equipment in self.equipment:
@@ -391,9 +432,9 @@ class GameState:
 
     @property
     def inventory_used(self):
-        material_slots = sum(quantity > 0 or self.staged_materials.get(image, 0) > 0
+        material_slots = sum(quantity > 0 or self.reserved_craft_materials.get(image, 0) > 0
                              for image, quantity in self.materials.items())
-        return (material_slots + sum(quantity > 0 or image in self.staged_materials
+        return (material_slots + sum(quantity > 0 or image in self.reserved_craft_materials
                                    for image, quantity in self.rewards.items())
                 + sum(self.equipment.values())
                 + sum(level is not None and image not in self.minion_personal_equipment
@@ -475,7 +516,7 @@ class GameState:
             self.activate_customer_effect('rental_guarantee', self.effective_time)
             return True
         inventory = self.resource_inventory(image)
-        if inventory[image] == 0 and image not in self.staged_materials and self.inventory_free == 0:
+        if inventory[image] == 0 and image not in self.reserved_craft_materials and self.inventory_free == 0:
             return False
         inventory[image] += quantity
         return True
@@ -506,7 +547,7 @@ class GameState:
             self.resource_storage[image] -= quantity
             return True, '수상한 상자를 열었습니다. 60초 동안 대여 성공률 100%'
         inventory = self.resource_inventory(image)
-        if inventory[image] == 0 and image not in self.staged_materials and self.inventory_free == 0:
+        if inventory[image] == 0 and image not in self.reserved_craft_materials and self.inventory_free == 0:
             return False, "가방 9칸이 가득 찼습니다."
         inventory[image] += quantity
         self.resource_storage[image] -= quantity
@@ -850,7 +891,7 @@ class GameState:
                     self.coins += remaining_reward
                     contract.received_reward += remaining_reward
                 elif (self.rewards[contract.reward_item] > 0
-                        or contract.reward_item in self.staged_materials or self.inventory_free > 0):
+                        or contract.reward_item in self.reserved_craft_materials or self.inventory_free > 0):
                     self.rewards[contract.reward_item] += remaining_reward
                     contract.received_reward += remaining_reward
             if contract.received_reward == contract.reward_amount:
@@ -866,7 +907,7 @@ class GameState:
         cost = MATERIAL_PRICES[material] * quantity
         if self.coins < cost:
             return False, "코인이 부족합니다."
-        if self.materials[material] == 0 and material not in self.staged_materials and self.inventory_free == 0:
+        if self.materials[material] == 0 and material not in self.reserved_craft_materials and self.inventory_free == 0:
             return False, "가방의 빈칸이 부족합니다."
         return True, ""
 
@@ -891,6 +932,8 @@ class GameState:
     def stage_craft_material(self, equipment, material):
         if self.session_over:
             return False, "운영 시간이 종료되었습니다."
+        if not self.workbench_slots[self.selected_workbench].unlocked:
+            return False, '작업대 슬롯을 먼저 잠금 해제하세요.'
         if self.job is not None:
             return False, "작업대에서 장비를 제작 중입니다."
         if equipment not in RECIPES or material not in RECIPES[equipment].ingredients:
@@ -924,6 +967,8 @@ class GameState:
             return False, "운영 시간이 종료되었습니다."
         if equipment not in RECIPES:
             return False, "제작할 수 없는 장비입니다."
+        if not self.workbench_slots[self.selected_workbench].unlocked:
+            return False, '작업대 슬롯을 먼저 잠금 해제하세요.'
         if self.job is not None:
             if self.ready_to_collect:
                 return False, "가방을 비우면 완성품이 자동으로 회수됩니다."
@@ -963,15 +1008,19 @@ class GameState:
         return True, "완성된 장비 1개를 회수했습니다."
 
     def update_crafting(self):
-        """Settle a completed job once, including completions at the session deadline."""
+        """Collect every completed slot, ordered by its completion time and slot index."""
         if self.result is not None:
             return None
         completed = self.update_personal_crafting()
-        if self.job is None or self.job.ready_at > self.effective_time:
-            return completed
-        equipment = self.job.equipment
-        if not self.add_equipment(equipment, 1):
-            return completed
-        self.collected_equipment_count += 1
-        self.job = None
-        return equipment
+        pending = sorted((slot.job.ready_at, index) for index, slot in enumerate(self.workbench_slots)
+                         if slot.job is not None and slot.job.ready_at <= self.effective_time)
+        for _, index in pending:
+            slot = self.workbench_slots[index]
+            equipment = slot.job.equipment
+            if not self.add_equipment(equipment, 1):
+                continue
+            self.collected_equipment_count += 1
+            slot.job = None
+            if completed is None:
+                completed = equipment
+        return completed

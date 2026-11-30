@@ -423,7 +423,7 @@ class Expedition:
         if self.mining_node is not None:
             node = self.mining_node
             inventory = self.state.resource_inventory(node.resource)
-            if inventory[node.resource] == 0 and node.resource not in self.state.staged_materials and self.state.inventory_free == 0:
+            if inventory[node.resource] == 0 and node.resource not in self.state.reserved_craft_materials and self.state.inventory_free == 0:
                 self.mining_node = None
                 self.announce('가방이 가득 찼습니다. 우주선으로 귀환해 보관하세요.')
             else:

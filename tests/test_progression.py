@@ -9,6 +9,7 @@ class EquipmentUnitTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now, rng=random.Random(1))
+        self.state.workbench_slots[0].unlocked = True
 
     def test_count_only_inventory_and_specific_unit_sale(self):
         self.state.equipment["eq_drill_01"] = 2
@@ -150,6 +151,7 @@ class FullProgressionTests(unittest.TestCase):
     def test_starting_coins_to_sales_core_rentals_and_personal_upgrade(self):
         now = [0.0]
         state = GameState(clock=lambda: now[0], rng=random.Random(5))
+        state.workbench_slots[0].unlocked = True
         state.rng.random = lambda: 0
 
         def craft(equipment):

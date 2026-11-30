@@ -9,6 +9,7 @@ class InventoryTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now)
+        self.state.workbench_slots[0].unlocked = True
 
     def test_materials_and_rewards_stack_but_each_equipment_has_its_own_slot(self):
         self.state.materials["mat_01"] = 999
@@ -180,6 +181,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_starter_equipment_is_available_once_without_counting_as_crafted(self):
         state = GameState(starter_equipment=True)
+        state.workbench_slots[0].unlocked = True
         self.assertEqual(state.inventory_used, 3)
         self.assertEqual([item.image for item in state.inventory_items()],
                          ["eq_drill_01", "eq_suit_01", "eq_oxygen_01"])

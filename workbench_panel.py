@@ -5,13 +5,14 @@ import ctypes
 import sdl2
 import sdl2.sdlttf
 
-from game_state import RECIPES
+from game_state import RECIPES, WORKBENCH_PRICES
 from ui import draw_item_icon, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect
 from workshop import EQUIPMENT, HEIGHT, RESOURCE_ITEMS, WIDTH
 
 
 CLOSE_BUTTON = (1068, 585, 1128, 623)
 ACTION_BUTTON = (334, 228, 594, 268)
+UNLOCK_BUTTON = (430, 300, 850, 348)
 SURFACE = (23, 38, 51)
 BORDER = (61, 79, 93)
 MATERIAL_NAMES = {entry.image: entry.name for entry in RESOURCE_ITEMS}
@@ -20,6 +21,11 @@ MATERIAL_NAMES = {entry.image: entry.name for entry in RESOURCE_ITEMS}
 def contains(bounds, x, y):
     left, bottom, right, top = bounds
     return left <= x <= right and bottom <= y <= top
+
+
+def workbench_bounds(index):
+    left = 152 + index*222
+    return (left, 580, left+208, 630)
 
 
 def recipe_bounds(index):
@@ -47,7 +53,18 @@ class WorkbenchPanel:
         return self.game.state.staged_materials.keys()
 
     def reset(self):
-        self.game.state.clear_craft_materials()
+        self.game.state.clear_all_craft_materials()
+
+    def select_slot(self, index):
+        game = self.game
+        game.state.workbench_slots[game.state.selected_workbench].recipe_index = game.selected_entry
+        if game.state.select_workbench(index):
+            game.selected_entry = game.state.workbench_slots[index].recipe_index
+            game.feedback = ''
+
+    def unlock_slot(self):
+        game = self.game
+        game.feedback_success, game.feedback = game.state.unlock_workbench(game.state.selected_workbench)
 
     def ingredients(self):
         entry = EQUIPMENT[self.game.selected_entry]
@@ -61,6 +78,9 @@ class WorkbenchPanel:
     def action_status(self):
         game = self.game
         entry = EQUIPMENT[game.selected_entry]
+        if not game.state.workbench_slots[game.state.selected_workbench].unlocked:
+            price = WORKBENCH_PRICES[game.state.selected_workbench]
+            return '잠금 해제', game.state.coins >= price and not game.state.session_over, '작업대 슬롯을 잠금 해제하세요.'
         if game.state.job is not None:
             if game.state.ready_to_collect:
                 return '가방 공간 대기', False, ''
@@ -73,6 +93,9 @@ class WorkbenchPanel:
         return '제작', True, ''
 
     def start_craft(self):
+        if not self.game.state.workbench_slots[self.game.state.selected_workbench].unlocked:
+            self.unlock_slot()
+            return
         _, available, reason = self.action_status()
         if not available:
             self.game.feedback_success = False
@@ -83,7 +106,12 @@ class WorkbenchPanel:
 
     def handle_key(self, key):
         game = self.game
-        if key in (sdl2.SDLK_UP, sdl2.SDLK_w):
+        if key == sdl2.SDLK_TAB:
+            self.select_slot((game.state.selected_workbench+1) % len(WORKBENCH_PRICES))
+        elif not game.state.workbench_slots[game.state.selected_workbench].unlocked:
+            if key == sdl2.SDLK_SPACE:
+                self.unlock_slot()
+        elif key in (sdl2.SDLK_UP, sdl2.SDLK_w):
             game.select_entry(game.selected_entry - 1)
         elif key in (sdl2.SDLK_DOWN, sdl2.SDLK_s):
             game.select_entry(game.selected_entry + 1)
@@ -99,6 +127,14 @@ class WorkbenchPanel:
         game = self.game
         if contains(CLOSE_BUTTON, x, y):
             game.close_panel()
+            return
+        for index in range(len(WORKBENCH_PRICES)):
+            if contains(workbench_bounds(index), x, y):
+                self.select_slot(index)
+                return
+        if not game.state.workbench_slots[game.state.selected_workbench].unlocked:
+            if contains(UNLOCK_BUTTON, x, y):
+                self.unlock_slot()
             return
         if contains(ACTION_BUTTON, x, y):
             self.start_craft()
@@ -142,8 +178,20 @@ class WorkbenchPanel:
         fill_rect(124, 78, 1032, 562, BORDER)
         fill_rect(125, 79, 1030, 560, INK)
         fill_rect(125, 574, 1030, 65, SURFACE)
-        fill_rect(152, 595, 4, 25, GOLD)
-        game.text(172, 608, '작업대', 30)
+        for index, slot in enumerate(state.workbench_slots):
+            left, bottom, right, top = workbench_bounds(index)
+            selected = state.selected_workbench == index
+            fill_rect(left, bottom, right-left, top-bottom, GOLD if selected else BORDER)
+            fill_rect(left+2, bottom+2, right-left-4, top-bottom-4, INK if selected else SURFACE)
+            game.text(left+12, top-15, f'작업대 {index+1}', 18, GOLD if selected else CREAM)
+            if not slot.unlocked:
+                status = f'잠금 · {WORKBENCH_PRICES[index]:,} 코인'
+            elif slot.job is not None:
+                remaining = max(0, slot.job.ready_at-state.clock())
+                status = f'제작 중 {remaining:.1f}초' if remaining else '완성 · 가방 대기'
+            else:
+                status = '사용 가능'
+            game.text(left+12, bottom+13, status, 15, CYAN if slot.unlocked else MUTED)
         self.button(CLOSE_BUTTON, '닫기')
 
         # Output sits above the ingredient slots, with the recipe browser on its right.
@@ -225,3 +273,17 @@ class WorkbenchPanel:
             game.text(left + 68, bottom + 19, '보유', 15, MUTED)
             fill_rect(left + 121, bottom + 5, 90, 29, INK)
             game.text(left + 133, bottom + 20, str(owned), 26, color)
+
+        if not state.workbench_slots[state.selected_workbench].unlocked:
+            fill_rect(152, 104, 976, 458, INK, 235)
+            index = state.selected_workbench
+            price = WORKBENCH_PRICES[index]
+            game.text(482, 466, f'작업대 {index+1} 잠김', 30, GOLD)
+            game.text(463, 416, '잠금 해제 후 장비를 제작할 수 있습니다.', 18, MUTED)
+            game.text(512, 376, f'필요 코인  {price:,}', 22, GOLD)
+            self.button(UNLOCK_BUTTON, f'{price:,} 코인으로 잠금 해제',
+                        state.coins >= price and not state.session_over, primary=True)
+        _, available, reason = self.action_status()
+        message = game.feedback or (reason if not available else '')
+        if message:
+            game.text(168, 90, message, 15, CYAN if game.feedback_success else RED)

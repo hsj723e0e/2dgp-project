@@ -7,6 +7,7 @@ class MaterialStorageTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now)
+        self.state.workbench_slots[0].unlocked = True
 
     def test_all_six_resources_merge_and_withdraw_to_their_original_inventory(self):
         self.state.materials.update(mat_01=999, mat_02=12, mat_03=24)

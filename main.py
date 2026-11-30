@@ -123,6 +123,7 @@ class Game:
         self.enhancement_panel = EnhancementPanel(self)
         self.result_screen = SessionResults(self)
         self.expedition = Expedition(self.state)
+        self.expedition.announce('재료 보관대에 시작 재료가 있습니다. 꺼내서 첫 장비를 제작하세요.')
         self.flight_panel = FlightPanel(self)
         self.airlock = Airlock(self, ASSETS)
         self.surface_view = SurfaceView(self)
@@ -148,6 +149,7 @@ class Game:
         self.customer_board.reset()
         self.enhancement_panel.reset()
         self.expedition = Expedition(self.state)
+        self.expedition.announce('재료 보관대에 시작 재료가 있습니다. 꺼내서 첫 장비를 제작하세요.')
         self.next_drill_sound = 0.0
         self.navigation_open = False
         self.airlock.reset()
@@ -164,8 +166,10 @@ class Game:
     def select_entry(self, index):
         selected = index % len(self.active_station.entries)
         if selected != self.selected_entry and self.active_station.name == "작업대":
-            self.workbench_panel.reset()
+            self.state.clear_craft_materials()
         self.selected_entry = selected
+        if self.active_station.name == "작업대":
+            self.state.workbench_slots[self.state.selected_workbench].recipe_index = selected
         self.feedback = ""
 
     def interact(self):
@@ -184,6 +188,7 @@ class Game:
             self.player.walk_time = 0.0
             if self.active_station.name == "작업대":
                 self.workbench_panel.reset()
+                self.selected_entry = self.state.workbench_slots[self.state.selected_workbench].recipe_index
             elif self.active_station.name == "주문 게시판":
                 self.state.selected_order_board = next(index for index, pos in enumerate(ORDER_BOARD_POSITIONS) if pos[0] == self.active_station.x)
                 self.customer_board.reset()
@@ -317,12 +322,11 @@ class Game:
     def update(self, dt):
         self.state.update_minion_dispatches()
         completed = self.state.update_crafting()
-        if completed in self.state.personal_equipment:
-            self.feedback_success = True
-            self.feedback = "개인 최상급 장비 제작 완료 · 자동 회수되었습니다."
-        elif completed is not None:
-            self.workbench_panel.reset()
-            if self.active_station and self.active_station.name == "작업대":
+        if completed is not None:
+            if completed in self.state.personal_equipment:
+                self.feedback_success = True
+                self.feedback = '개인 최상급 장비 제작 완료 · 자동 회수되었습니다.'
+            elif self.active_station and self.active_station.name == "작업대":
                 self.feedback = ""
         if self.state.finish_session() is not None:
             return
@@ -411,18 +415,22 @@ class Game:
             self.material_storage_panel.draw()
 
     def draw_crafting_status(self):
-        if self.state.job is None:
+        jobs = [(index, slot.job) for index, slot in enumerate(self.state.workbench_slots)
+                if slot.job is not None]
+        if not jobs:
             return
-        name = next(entry.name for entry in EQUIPMENT if entry.image == self.state.job.equipment)
+        index, job = min(jobs, key=lambda entry: (entry[1].ready_at, entry[0]))
+        remaining = max(0, job.ready_at-self.state.clock())
+        name = next(entry.name for entry in EQUIPMENT if entry.image == job.equipment)
         fill_rect(366, 665, 600, 39, INK, 240)
-        label = "완성 · 가방 공간 대기" if self.state.ready_to_collect else "제작 중"
-        self.text(382, 687, f"{name} {label}", 18)
+        label = '가방 대기' if remaining == 0 else '제작 중'
+        self.text(382, 687, f'작업대 {index+1} · {name} {label} · 총 {len(jobs)}개', 15)
         fill_rect(814, 675, 98, 26, (53, 45, 30))
-        self.text(824, 687, f"{self.state.remaining:.1f}", 26, GOLD)
-        self.text(923, 687, "초", 18, MUTED)
-        progress = 1 - self.state.remaining / RECIPES[self.state.job.equipment].seconds
+        self.text(824, 687, f'{remaining:.1f}', 26, GOLD)
+        self.text(923, 687, '초', 18, MUTED)
+        progress = max(0, min(1, 1-remaining/RECIPES[job.equipment].seconds))
         fill_rect(382, 669, 568, 3, (40, 68, 83))
-        fill_rect(382, 669, 568 * progress, 3, CYAN)
+        fill_rect(382, 669, 568*progress, 3, CYAN)
 
     def draw_coin_counter(self):
         fill_rect(1044, 665, 218, 39, INK, 240)
@@ -490,7 +498,7 @@ class Game:
             elif self.active_station.name == "재료 보관대":
                 controls = "좌클릭 1개 / 우클릭 10개 / SHIFT+클릭 전체   E / ESC 닫기"
             elif self.active_station.name == "작업대":
-                controls = "↑ ↓ 장비 선택   재료 클릭 / 1·2·3 투입   SPACE 제작   E / ESC 닫기"
+                controls = "TAB 작업대 전환   ↑ ↓ 장비 선택   재료 1·2·3   SPACE 제작 / 잠금 해제   E / ESC 닫기"
             elif self.active_station.name == "주문 게시판":
                 controls = "1 판매   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
                 if self.state.current_order and self.state.current_order.customer == "npc_tourist":

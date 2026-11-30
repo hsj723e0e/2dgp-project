@@ -9,6 +9,7 @@ class AdvancedEquipmentTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now, rng=random.Random(1))
+        self.state.workbench_slots[0].unlocked = True
 
     def test_each_recipe_stages_chip_and_completes_once(self):
         for equipment in ADVANCED_EQUIPMENT:

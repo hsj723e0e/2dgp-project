@@ -9,6 +9,7 @@ class TradingTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now, rng=random.Random(4))
+        self.state.workbench_slots[0].unlocked = True
 
     def test_each_equipment_customer_can_sell_and_duplicate_request_is_rejected(self):
         for identifier, customer in enumerate(("npc_novice", "npc_expert", "npc_tourist", "npc_mysterious"), 10):

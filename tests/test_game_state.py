@@ -6,6 +6,7 @@ from game_state import GameState, RECIPES
 class MaterialPurchaseTests(unittest.TestCase):
     def test_new_session_and_bulk_purchase(self):
         state = GameState()
+        state.workbench_slots[0].unlocked = True
         self.assertEqual(state.coins, 100)
         self.assertEqual(state.materials, {"mat_01": 0, "mat_02": 0, "mat_03": 0})
         self.assertTrue(state.purchase("mat_01", 3)[0])
@@ -14,6 +15,7 @@ class MaterialPurchaseTests(unittest.TestCase):
 
     def test_exact_balance_and_insufficient_funds(self):
         state = GameState()
+        state.workbench_slots[0].unlocked = True
         self.assertTrue(state.purchase("mat_03", 25)[0])
         self.assertEqual(state.coins, 0)
         self.assertFalse(state.purchase("mat_01", 1)[0])
@@ -22,6 +24,7 @@ class MaterialPurchaseTests(unittest.TestCase):
 
     def test_invalid_purchase_keeps_currency_and_inventory(self):
         state = GameState()
+        state.workbench_slots[0].unlocked = True
         for material, quantity in [("unknown", 1), ("mat_01", 0), ("mat_01", -2),
                                    ("mat_01", 1.5), ("mat_01", True)]:
             with self.subTest(material=material, quantity=quantity):
@@ -34,6 +37,7 @@ class CraftingTests(unittest.TestCase):
     def setUp(self):
         self.now = 100.0
         self.state = GameState(clock=lambda: self.now)
+        self.state.workbench_slots[0].unlocked = True
         self.state.purchase("mat_01", 7)
         self.state.purchase("mat_03", 5)
 
@@ -103,6 +107,7 @@ class CraftingTests(unittest.TestCase):
             with self.subTest(duration=duration):
                 now = [0.0]
                 state = GameState(clock=lambda: now[0], session_duration=duration)
+                state.workbench_slots[0].unlocked = True
                 state.materials.update(mat_01=2, mat_03=1)
                 self.assertTrue(state.start_craft("eq_drill_01")[0])
                 now[0] = 100
@@ -114,6 +119,7 @@ class CraftingTests(unittest.TestCase):
 
     def test_failed_craft_keeps_every_material(self):
         state = GameState()
+        state.workbench_slots[0].unlocked = True
         state.purchase("mat_01", 2)
         materials = state.materials.copy()
         for equipment in ("eq_drill_01", "eq_drill_02", "unknown"):
@@ -125,6 +131,7 @@ class CraftingTests(unittest.TestCase):
         for equipment in ("eq_drill_02", "eq_suit_02", "eq_oxygen_02"):
             with self.subTest(equipment=equipment):
                 state = GameState(clock=lambda: self.now)
+                state.workbench_slots[0].unlocked = True
                 recipe = RECIPES[equipment]
                 for name, quantity in recipe.ingredients.items():
                     self.assertTrue(state.purchase(name, quantity)[0])
@@ -139,6 +146,7 @@ class CraftMaterialStagingTests(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
         self.state = GameState(clock=lambda: self.now)
+        self.state.workbench_slots[0].unlocked = True
         self.state.materials.update(mat_01=3, mat_03=2)
 
     def test_exact_inventory_stages_once_and_is_not_spent_again_at_start(self):
