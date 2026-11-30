@@ -152,8 +152,8 @@ class ExplorationTests(unittest.TestCase):
         click(planet_bounds(5))
         self.assertTrue(self.expedition.disembark_status()[0])
         click(DISEMBARK)
-        self.assertTrue(self.expedition.outside)
-        self.assertFalse(game.navigation_open)
+        self.assertFalse(self.expedition.outside)
+        self.assertTrue(self.expedition.leave_ship(self.player)[0])
         self.assertEqual(self.expedition.planet, PLANETS[5])
 
     def test_each_planet_has_only_its_resources_and_walkable_landing(self):

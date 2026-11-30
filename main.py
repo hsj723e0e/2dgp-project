@@ -16,6 +16,7 @@ from inventory_panel import InventoryPanel, MaterialStoragePanel, StoragePanel
 from workbench_panel import WorkbenchPanel
 from customer_board import CustomerBoard
 from customer_effects import CustomerEffectsView
+from airlock import Airlock, DOOR_BOUNDS, contains as door_contains
 from enhancement_panel import EnhancementPanel
 from session_results import SessionResults
 from game_state import GameState, RECIPES
@@ -111,6 +112,7 @@ class Game:
         self.result_screen = SessionResults(self)
         self.expedition = Expedition(self.state)
         self.flight_panel = FlightPanel(self)
+        self.airlock = Airlock(self, ASSETS)
         self.surface_view = SurfaceView(self)
         self.navigation_open = False
 
@@ -136,6 +138,7 @@ class Game:
         self.expedition = Expedition(self.state)
         self.next_drill_sound = 0.0
         self.navigation_open = False
+        self.airlock.reset()
         self.running = True
 
     def close_panel(self):
@@ -182,6 +185,8 @@ class Game:
                 self.result_screen.handle_event(event)
             elif self.expedition.outside:
                 self.surface_view.handle_event(event)
+            elif self.airlock.dialogue or self.airlock.busy:
+                self.airlock.handle_event(event)
             elif self.selected_minion is not None:
                 if event.type == sdl2.SDL_KEYDOWN and event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE):
                     self.close_panel()
@@ -224,6 +229,13 @@ class Game:
                 self.handle_click(*self.mouse, button=event.button, shift=shift)
 
     def handle_click(self, x, y, button=sdl2.SDL_BUTTON_LEFT, shift=False):
+        if self.airlock.dialogue or self.airlock.busy:
+            return
+        if (self.selected_minion is None and not self.active_station
+                and not self.inventory_open and not self.navigation_open
+                and button == sdl2.SDL_BUTTON_LEFT and door_contains(DOOR_BOUNDS, x, y)):
+            self.airlock.open()
+            return
         if self.selected_minion is not None:
             if button == sdl2.SDL_BUTTON_LEFT:
                 self.minion_panel.handle_click(x, y)
@@ -317,6 +329,11 @@ class Game:
                 self.next_drill_sound = 0.0
             if not self.expedition.outside:
                 self.inventory_open = False
+            return
+        if self.airlock.busy:
+            self.airlock.update(dt)
+            return
+        if self.airlock.dialogue:
             return
         if self.active_station or self.inventory_open or self.navigation_open or self.selected_minion is not None:
             return
@@ -423,18 +440,20 @@ class Game:
             self.customer_effects.draw()
             return
         self.background.draw(WIDTH / 2, HEIGHT / 2)
+        self.airlock.draw_window()
         if self.state.result is not None:
             self.result_screen.draw()
             return
+        self.airlock.draw_world()
         self.draw_shadow()
         sign_x, sign_y = ORDER_SIGN_POSITION
         sign_width, sign_height = ORDER_SIGN_SIZE
         if self.player.y > sign_y:
-            self.player.draw(self.player_sheet)
+            self.airlock.draw_player()
             self.order_sign.draw(sign_x, sign_y + sign_height / 2 - 6, sign_width, sign_height)
         else:
             self.order_sign.draw(sign_x, sign_y + sign_height / 2 - 6, sign_width, sign_height)
-            self.player.draw(self.player_sheet)
+            self.airlock.draw_player()
         self.minion_view.draw()
         self.draw_station_labels()
         fill_rect(18, 665, 282, 39, INK, 225)
@@ -491,8 +510,9 @@ class Game:
             self.flight_panel.draw()
         else:
             if not self.active_station and not self.inventory_open:
-                self.draw_button(NAV_BUTTON, "행성 항로 / 우주선 출입")
+                self.draw_button(NAV_BUTTON, "행성 항로")
             self.surface_view.draw_notice()
+        self.airlock.draw_dialogue()
         self.customer_effects.draw()
 
 

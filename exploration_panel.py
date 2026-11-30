@@ -62,10 +62,6 @@ class FlightPanel:
             game.navigation_open = False
         elif contains(LAUNCH, x, y):
             success, reason = expedition.launch()
-            if not success:
-                expedition.announce(reason)
-        elif contains(DISEMBARK, x, y):
-            success, reason = expedition.leave_ship(game.player)
             if success:
                 game.navigation_open = False
             else:
@@ -97,27 +93,12 @@ class FlightPanel:
                 draw_item_icon(game, resource, left+28+offset*44, bottom+26, 34, 34)
             if planet.rare_resource:
                 game.text(left+101, bottom+49, f'{planet.rare_chance:.0%}', 15, GOLD)
-        fill_rect(736, 218, 414, 362, (61, 79, 93))
-        fill_rect(738, 220, 410, 358, (16, 30, 44))
-        game.text(750, 552, '착용 중인 탐사 장비', 22)
-        game.text(750, 518, '장비 변경은 캐릭터 인벤토리에서', 15, MUTED)
-        items = expedition.equipped_items()
-        for index, (category, label) in enumerate(zip(GEAR_CATEGORIES, ('드릴', '우주복', '산소 장치'))):
-            top = 480 - index * 100
-            item = items.get(category)
-            fill_rect(750, top - 64, 64, 64, (61, 79, 93))
-            fill_rect(752, top - 62, 60, 60, INK)
-            game.text(834, top - 14, label, 18, MUTED)
-            if item:
-                draw_item_icon(game, item.image, 782, top - 32, 60, 60, framed=False)
-                game.text(834, top - 44, ITEM_NAMES[item.image], 15, CYAN)
-                game.text(1070, top - 44, f'+{item.level}', 15, GOLD)
-            else:
-                game.text(834, top - 44, '미착용', 18, RED)
+        game.text(750, 552, expedition.destination.name + ' · 탐사 정보', 22)
+        frame = PLANETS.index(expedition.destination)
+        game.airlock.planets.draw_frame(frame, 940, 380,
+            300/game.airlock.planets.frames[frame]['frame']['w'])
         allowed, reason = expedition.launch_status()
         game.draw_button(LAUNCH, '비행 시작', allowed)
-        can_disembark, _ = expedition.disembark_status()
-        game.draw_button(DISEMBARK, '우주선 밖으로', can_disembark)
         if expedition.destination.rare_resource:
             planet = expedition.destination
             draw_drop_notice(game, 204, f'채굴완료시 {planet.rare_chance:.0%} 확률로',

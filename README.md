@@ -311,12 +311,18 @@ Use case: stylized-concept. Production-ready equipment inventory sprite for a pi
 
 ## 행성 탐사
 
-공방 화면 오른쪽 위의 **행성 항로 / 우주선 출입** 버튼으로 탐사 준비 화면을 엽니다.
+공방 화면 오른쪽 위의 **행성 항로** 버튼으로 항로 화면을 엽니다.
 목적지를 선택한 뒤 가방에서 드릴·우주복·산소 장치를 하나씩 직접 선택합니다.
 기본·중급·고급·개인 최상급 장비 모두 사용할 수 있습니다.
 장비가 가방에 있어야 출발하며, 보관함의 장비는 먼저 꺼냅니다.
-비행 시작을 누르면 행성별 이동 시간이 흐르고 도착 알림이 표시됩니다.
-도착한 뒤 **우주선 밖으로**를 누르면 해당 행성의 채집 지대로 나갑니다.
+비행 시작에 성공하면 항로 창이 자동으로 닫힙니다.
+비행 중에는 공방의 우상단 창문에서 목적지 행성이 점점 가까워집니다.
+도착하면 공방 중앙 문 위에 **해당 행성에 도착했습니다**를 표시합니다.
+착용 장비 확인과 출입 버튼은 항로 창에서 중앙 출입문으로 옮겼습니다.
+문을 클릭하면 장비 3종과 **우주선 밖으로 나갈까요?** 확인창이 열립니다.
+나가기를 누르면 캐릭터가 장애물을 피해서 문으로 걷고, 문이 열린 뒤 안으로 들어가며 행성으로 전환합니다.
+취소하면 공방에 남습니다. 비행 중·장비 미착용·다른 목적지 선택 상태에서는 나갈 수 없습니다.
+출입 연출 중에는 다른 조작을 막고 제작·대여·운영 시간은 계속 흐릅니다.
 공방 시설은 비행 중에도 이용할 수 있습니다. 탐사에 나가기 전 선택 장비를 다시 확인합니다.
 
 | 목적지 | 채집 자원 | 비행 |
@@ -492,3 +498,26 @@ Use case: stylized-concept. Create an exact 2 columns by 2 rows sprite sheet of 
 ```
 
 행성 광맥은 첫 도착부터 행성별 30초 간격으로 갱신됩니다. 우주선 귀환·재출입이나 다른 행성으로의 이동은 채굴 잔량과 갱신 시각을 초기화하지 않습니다. 행성 밖에서 채굴 중이거나 우주선 안에 있어도 갱신 시간이 흐릅니다.
+
+## 창문 행성·출입문 에셋과 연출
+
+내장 ImageGen 도구의 generate 모드로 제작했습니다(CLI 미사용).
+공방 배경을 문 에셋의 스타일 참조로 사용했습니다.
+원본 투명 PNG를 그대로 저장하고 JSON 프레임 좌표로 잘라 표시합니다.
+
+- `asset/window_planets.png` / `asset/window_planets.json`: 1254×1254, 418×418 셀 9개. 수성·금성·지구·화성·목성·토성·천왕성·해왕성·태양 순서.
+- `asset/workshop_airlock.png` / `asset/workshop_airlock.json`: 1254×1254, 627×627 셀 4개. 닫힘부터 완전 열림까지.
+- `airlock.py`: 창문 내부 클리핑과 행성 확대, 출입 확인, 장애물 회피 경로, 문 열림과 캐릭터 퇴장.
+- 새 게임에서 비행 위치와 문 연출을 초기화합니다. 기존 행성별 30초 광맥 갱신은 유지합니다.
+
+행성 시트 최종 프롬프트:
+
+```text
+Use case: stylized-concept. Pixel-art sprite sheet for a sci-fi workshop game's spacecraft window. Exactly THREE columns and THREE rows, nine equal square cells. One complete isolated circular celestial body centered in each cell, same diameter about 70 percent of cell width, transparent margins. Reading row-major: Mercury grey cratered rock; Venus ochre yellow swirling cloud sphere; Earth blue oceans green continents white clouds; Mars rusty red; Jupiter tan cream striped gas giant with red storm; Saturn pale gold gas giant with rings contained entirely within its cell; Uranus pale cyan; Neptune deep blue; Sun glowing orange yellow star with contained small corona. Crisp chunky pixel art, coherent upper-left lighting, no text, no labels, no gridlines, no background stars or scenery. True transparent background. Full sheet square, exact regular 3 by 3 layout, all bodies entirely contained in their cells.
+```
+
+출입문 최종 프롬프트:
+
+```text
+Use case: stylized-concept. Create a 2 columns by 2 rows sprite sheet, four equally sized square cells, of the SAME industrial sci-fi sliding airlock door in four sequential animation states. Reference image defines pixel-art style and navy metal/brass/cyan palette only, do not reproduce the room. Row-major: fully closed double sliding door; one third open; two thirds open; fully open with a dark navy-black passage. Each cell has identical outer metal frame, identical dimensions and position, front view with slight top-down view of small floor threshold. Door is tall, sturdy navy metal with brass corner brackets and small cyan side lamps, wide enough for one character. Outer frame and threshold never move, only the two central sliding panels retract left/right. All cells transparent outside the outer frame. Entire frame stays inside each cell with margins. Crisp chunky pixel art, no text, no labels, no arrows, no room, no characters. Exact regular 2 by 2 sheet.
+```
