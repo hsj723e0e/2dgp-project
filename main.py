@@ -305,7 +305,10 @@ class Game:
 
     def update(self, dt):
         completed = self.state.update_crafting()
-        if completed is not None:
+        if completed in self.state.personal_equipment:
+            self.feedback_success = True
+            self.feedback = "개인 최상급 장비 제작 완료 · 자동 회수되었습니다."
+        elif completed is not None:
             self.workbench_panel.reset()
             if self.active_station and self.active_station.name == "작업대":
                 self.feedback = ""

@@ -77,33 +77,49 @@ class EquipmentUnitTests(unittest.TestCase):
 
 
 class PersonalEquipmentTests(unittest.TestCase):
-    def test_each_personal_type_uses_twelve_cores_and_stays_separate_from_stock(self):
-        state = GameState()
-        state.rewards["item_core"] = 36
+    def setUp(self):
+        self.now = 0
+        self.state = GameState(clock=lambda: self.now)
+
+    def supply(self, equipment):
+        for image in self.state.personal_recipe(equipment):
+            self.assertTrue(self.state.add_equipment(image, 1))
+
+    def complete(self, equipment):
+        self.supply(equipment)
+        self.assertTrue(self.state.craft_personal(equipment)[0])
+        self.assertIsNone(self.state.personal_equipment[equipment])
+        self.now += 20
+        self.state.update_crafting()
+        self.assertEqual(self.state.personal_equipment[equipment], 0)
+
+    def test_each_personal_type_consumes_three_tiers_and_six_cores(self):
+        self.state.rewards['item_core'] = 18
         for equipment in PERSONAL_IDS:
-            self.assertTrue(state.craft_personal(equipment)[0])
-            self.assertEqual(state.personal_equipment[equipment], 0)
-            self.assertNotIn(equipment, state.equipment)
-        self.assertEqual(state.rewards["item_core"], 0)
-        self.assertEqual(sum(state.equipment.values()), 0)
+            self.complete(equipment)
+            self.assertNotIn(equipment, self.state.equipment)
+        self.assertEqual(self.state.rewards['item_core'], 0)
+        self.assertEqual(sum(self.state.equipment.values()), 0)
 
     def test_missing_cores_duplicate_and_unknown_personal_craft_are_atomic(self):
-        state = GameState()
-        state.rewards["item_core"] = 11
+        state = self.state
+        self.supply(PERSONAL_IDS[0])
+        state.rewards['item_core'] = 5
         self.assertFalse(state.craft_personal(PERSONAL_IDS[0])[0])
-        self.assertEqual(state.rewards["item_core"], 11)
-        state.rewards["item_core"] = 24
+        self.assertEqual(sum(state.equipment.values()), 3)
+        self.assertEqual(state.rewards['item_core'], 5)
+        state.rewards['item_core'] = 12
         self.assertTrue(state.craft_personal(PERSONAL_IDS[0])[0])
         self.assertFalse(state.craft_personal(PERSONAL_IDS[0])[0])
-        self.assertFalse(state.craft_personal("eq_drill_01")[0])
-        self.assertEqual(state.rewards["item_core"], 12)
+        self.assertFalse(state.craft_personal('eq_drill_01')[0])
+        self.assertEqual(state.rewards['item_core'], 6)
 
     def test_personal_upgrade_uses_three_chips_and_stops_at_thirteen(self):
-        state = GameState()
-        state.rewards["item_core"] = 12
+        state = self.state
+        state.rewards["item_core"] = 6
         state.rewards["item_chip"] = 39
         equipment = PERSONAL_IDS[0]
-        state.craft_personal(equipment)
+        self.complete(equipment)
         for level in range(1, 14):
             self.assertTrue(state.enhance_personal(equipment)[0])
             self.assertEqual(state.personal_equipment[equipment], level)
@@ -114,11 +130,11 @@ class PersonalEquipmentTests(unittest.TestCase):
         self.assertEqual(state.rewards["item_chip"], 3)
 
     def test_personal_upgrade_cannot_use_coins_or_unowned_equipment(self):
-        state = GameState()
+        state = self.state
         state.coins = 999
         self.assertFalse(state.enhance_personal(PERSONAL_IDS[0])[0])
-        state.rewards["item_core"] = 12
-        state.craft_personal(PERSONAL_IDS[0])
+        state.rewards["item_core"] = 6
+        self.complete(PERSONAL_IDS[0])
         self.assertFalse(state.enhance_personal(PERSONAL_IDS[0])[0])
         self.assertEqual(state.personal_equipment[PERSONAL_IDS[0]], 0)
         self.assertEqual(state.coins, 999)
@@ -164,7 +180,11 @@ class FullProgressionTests(unittest.TestCase):
             now[0] += RENTAL_DURATIONS["npc_expert"]
             state.update_rentals()
         self.assertEqual(state.rewards["item_core"], 12)
+        craft("eq_drill_01")
+        self.assertTrue(state.add_equipment("eq_drill_advanced", 1))
         self.assertTrue(state.craft_personal(PERSONAL_IDS[0])[0])
+        now[0] += 20
+        state.update_crafting()
         craft("eq_drill_01")
         for identifier in range(107, 110):
             state.current_order = Order(identifier, "npc_novice", (("eq_drill_01", 1),))

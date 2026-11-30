@@ -19,7 +19,8 @@ from exploration import RARE_DROP_COOLDOWNS
 MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
 CUSTOMER_INTERVAL = 8
 MAX_ENHANCEMENT = 13
-PERSONAL_CORE_COST = 12
+PERSONAL_CORE_COST = 6
+PERSONAL_CRAFT_SECONDS = 20
 PERSONAL_CHIP_COST = 3
 PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
@@ -128,6 +129,7 @@ class GameState:
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
         self.rentals = []
+        self.personal_jobs = {}
         self.rare_next_at = {'item_chip': self.clock(), 'item_core': self.clock()}
         self.sale_boost_until = 0.0
         self.rental_guarantee_windows = []
@@ -498,26 +500,55 @@ class GameState:
         unit.level += 1
         return True, f"선택한 장비를 +{unit.level}로 강화했습니다."
 
-    def personal_craft_status(self, equipment):
+    def personal_recipe(self, equipment):
+        category = equipment.split('_')[1]
+        return (f'eq_{category}_01', f'eq_{category}_02', f'eq_{category}_advanced')
+
+    def personal_craft_status(self, equipment, unit_ids=None):
         if self.session_over:
             return False, "운영 시간이 종료되었습니다."
         if equipment not in self.personal_equipment:
             return False, "제작할 수 없는 개인 장비입니다."
         if self.personal_equipment[equipment] is not None:
             return False, "이미 보유한 개인 장비입니다."
+        if equipment in self.personal_jobs:
+            return False, "제작 중이거나 완성품이 회수를 기다리고 있습니다."
         if self.rewards["item_core"] < PERSONAL_CORE_COST:
             return False, "고출력 코어가 부족합니다."
-        if self.inventory_free == 0 and self.rewards["item_core"] > PERSONAL_CORE_COST:
-            return False, "개인 장비를 넣을 가방 공간이 부족합니다."
+        recipe = self.personal_recipe(equipment)
+        if any(self.equipment[image] < 1 for image in recipe):
+            return False, "같은 종류의 초급·중급·에픽 장비가 각각 1개 필요합니다."
+        if unit_ids is not None:
+            from orders import Order
+            try:
+                self.order_units(Order(0, '', tuple((image, 1) for image in recipe)), unit_ids)
+            except ValueError as error:
+                return False, str(error)
         return True, ""
 
-    def craft_personal(self, equipment):
-        available, reason = self.personal_craft_status(equipment)
+    def craft_personal(self, equipment, unit_ids=None):
+        available, reason = self.personal_craft_status(equipment, unit_ids)
         if not available:
             return False, reason
+        from orders import Order
+        order = Order(0, '', tuple((image, 1) for image in self.personal_recipe(equipment)))
+        self.take_units(self.order_units(order, unit_ids))
         self.rewards["item_core"] -= PERSONAL_CORE_COST
-        self.personal_equipment[equipment] = 0
-        return True, "개인 최상급 장비를 제작했습니다."
+        self.personal_jobs[equipment] = CraftJob(equipment, self.clock()+PERSONAL_CRAFT_SECONDS)
+        return True, "개인 최상급 장비 제작을 시작했습니다. · 20초"
+
+    def update_personal_crafting(self):
+        if self.result is not None:
+            return None
+        completed = None
+        for equipment, job in sorted(tuple(self.personal_jobs.items()), key=lambda pair: pair[1].ready_at):
+            if job.ready_at <= self.effective_time and self.inventory_free > 0:
+                self.personal_equipment[equipment] = 0
+                self.collected_equipment_count += 1
+                del self.personal_jobs[equipment]
+                if completed is None:
+                    completed = equipment
+        return completed
 
     def personal_upgrade_status(self, equipment):
         if self.session_over:
@@ -832,19 +863,21 @@ class GameState:
             return False, "회수할 완성품이 없습니다."
         if not self.ready_to_collect:
             return False, "아직 제작 중입니다."
-        if self.update_crafting() is None:
+        self.update_crafting()
+        if self.job is not None:
             return False, "가방이 가득 찼습니다. 빈칸이 생기면 자동 회수됩니다."
         return True, "완성된 장비 1개를 회수했습니다."
 
     def update_crafting(self):
         """Settle a completed job once, including completions at the session deadline."""
-        if self.result is not None or self.job is None:
+        if self.result is not None:
             return None
-        if self.job.ready_at > self.effective_time:
-            return None
+        completed = self.update_personal_crafting()
+        if self.job is None or self.job.ready_at > self.effective_time:
+            return completed
         equipment = self.job.equipment
         if not self.add_equipment(equipment, 1):
-            return None
+            return completed
         self.collected_equipment_count += 1
         self.job = None
         return equipment

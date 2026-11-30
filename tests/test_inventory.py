@@ -111,14 +111,21 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.state.materials["mat_01"], 2)
         self.assertEqual(self.state.inventory_used, 9)
 
-    def test_personal_equipment_does_not_overfill_bag_when_core_stack_remains(self):
-        self.state.rewards["item_core"] = 13
-        self.state.add_equipment("eq_drill_01", 8)
-        self.assertFalse(self.state.craft_personal(PERSONAL_IDS[0])[0])
-        self.assertEqual(self.state.rewards["item_core"], 13)
-        self.state.rewards["item_core"] = 12
+    def test_personal_completed_equipment_waits_for_free_bag_space(self):
+        self.state.rewards['item_core'] = 7
+        for image in self.state.personal_recipe(PERSONAL_IDS[0]):
+            self.state.add_equipment(image,1)
         self.assertTrue(self.state.craft_personal(PERSONAL_IDS[0])[0])
-        self.assertEqual(self.state.inventory_used, 9)
+        self.state.add_equipment('eq_suit_01',8)
+        self.now = 20
+        self.state.update_crafting()
+        self.assertIsNone(self.state.personal_equipment[PERSONAL_IDS[0]])
+        self.assertEqual(self.state.inventory_used,9)
+        unit = self.state.available_units('eq_suit_01')[0]
+        self.state.store_equipment(unit.equipment,unit.identifier)
+        self.state.update_crafting()
+        self.assertEqual(self.state.personal_equipment[PERSONAL_IDS[0]],0)
+        self.assertEqual(self.state.inventory_used,9)
 
     def test_cheat_fills_all_material_stacks_without_creating_equipment_or_rewards(self):
         self.state.add_equipment("eq_drill_01", 2)
