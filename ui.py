@@ -29,7 +29,7 @@ ITEM_TIERS = {entry.image: 1 for entry in MATERIALS}
 ITEM_TIERS.update({entry.image: 2 + index // 3 for index, entry in enumerate(EQUIPMENT)})
 ITEM_TIERS.update({entry.image: 5 for entry in PERSONAL_EQUIPMENT[:3]})
 ITEM_CATEGORIES = {image: image.split('_')[1] for image in GEAR_IMAGES}
-ITEM_CATEGORIES.update({entry.image: 'parts' for entry in MATERIALS})
+MATERIAL_BADGES = {'mat_03': '0', 'mat_01': '1', 'mat_02': '2'}
 CATEGORY_ICON_ASSETS = {category: f'ui_category_{category}.png'
                         for category in ('drill', 'suit', 'oxygen', 'parts')}
 
@@ -76,7 +76,7 @@ def load_grayscale_image(path):
 
 
 def draw_item_icon(game, image, x, y, width, height, framed=True, grayscale=False):
-    """Draw the shared tier frame and top-right equipment category badge."""
+    """Draw the shared tier frame and top-right material number or gear category."""
     tier = ITEM_TIERS.get(image)
     is_item = tier is not None or image.startswith('item_')
     left, bottom = x - width / 2, y - height / 2
@@ -92,12 +92,21 @@ def draw_item_icon(game, image, x, y, width, height, framed=True, grayscale=Fals
     icons = game.grayscale_icons if grayscale else game.icons
     icons[image].draw(x, y, width - padding, height - padding)
     category = ITEM_CATEGORIES.get(image)
-    if category is not None:
+    if category is not None or image in MATERIAL_BADGES:
         size = max(18, min(48, round(min(width, height) * 0.4)))
         badge_x = left + width - size / 2 - 2
         badge_y = bottom + height - size / 2 - 2
-        badges = game.grayscale_category_icons if grayscale else game.category_icons
-        badges[category].draw(badge_x, badge_y, size, size)
+        if image in MATERIAL_BADGES:
+            color = grayscale_color(GOLD) if grayscale else GOLD
+            background = grayscale_color(INK) if grayscale else INK
+            fill_rect(badge_x-size/2, badge_y-size/2, size, size, color)
+            fill_rect(badge_x-size/2+1, badge_y-size/2+1, size-2, size-2, background)
+            numeral_height = max(12, round(size*0.7))
+            game.number_sprites.draw(badge_x-numeral_height*0.36, badge_y,
+                                     MATERIAL_BADGES[image], numeral_height, color, game.fonts[15])
+        else:
+            badges = game.grayscale_category_icons if grayscale else game.category_icons
+            badges[category].draw(badge_x, badge_y, size, size)
 
 
 def quantity_badge(game, x, y, value, label="", color=GOLD, width=100):
