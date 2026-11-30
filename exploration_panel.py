@@ -81,8 +81,10 @@ class FlightPanel:
             fill_rect(left+2, bottom+2, right-left-4, top-bottom-4, INK, 175)
             game.text(left+12, top-21, planet.name, 22, GOLD if selected else CREAM)
             game.text(right-54, top-22, f'{planet.flight_seconds}초', 15, MUTED)
-            for offset, resource in enumerate(planet.resources):
+            for offset, resource in enumerate(planet.resources + ((planet.rare_resource,) if planet.rare_resource else ())):
                 draw_item_icon(game, resource, left+28+offset*44, bottom+26, 34, 34)
+            if planet.rare_resource:
+                game.text(left+101, bottom+49, f'{planet.rare_chance:.0%}', 15, GOLD)
         game.text(750, 552, '착용 중인 탐사 장비', 22)
         game.text(750, 518, '장비 변경은 캐릭터 인벤토리에서', 15, MUTED)
         items = expedition.equipped_items()

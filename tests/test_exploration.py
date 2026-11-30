@@ -24,8 +24,8 @@ class ExplorationTests(unittest.TestCase):
     def test_exact_resource_tables(self):
         self.assertEqual([planet.resources for planet in PLANETS], [
             ('mat_01','mat_03'), ('mat_01','mat_03'), ('mat_03',), ('mat_01','mat_03'),
-            ('mat_02','mat_01'), ('mat_02','mat_01'), ('item_chip','mat_02'),
-            ('item_chip','mat_02'), ('item_core',)])
+            ('mat_02','mat_01'), ('mat_02','mat_01'), ('mat_02','mat_03'),
+            ('mat_02','mat_01'), ('mat_02','mat_03')])
 
     def test_launch_requires_three_real_selected_items(self):
         self.expedition.loadout.clear()
@@ -83,6 +83,8 @@ class ExplorationTests(unittest.TestCase):
             self.land(index)
             node=self.expedition.nodes[0]
             self.player.x,self.player.y=node.x,node.y-65
+            node.remaining = 1
+            self.state.rng.random = lambda: 0
             self.expedition.update_surface(self.player,1.7,mining=True)
             self.assertEqual(self.state.rewards[image],1)
             self.player.x,self.player.y=285,320

@@ -14,6 +14,7 @@ from orders import (
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
+from exploration import RARE_DROP_COOLDOWNS
 
 
 MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
@@ -122,6 +123,7 @@ class GameState:
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
         self.rentals = []
+        self.rare_next_at = {'item_chip': self.clock(), 'item_core': self.clock()}
         self.sale_boost_until = 0.0
         self.rental_guarantee_windows = []
         self.customer_effect_notices = {}
@@ -148,6 +150,30 @@ class GameState:
         self.coins -= minion.price
         minion.owned = True
         return True, f'미니언 {index + 1}을 구매했습니다.'
+
+    def try_rare_drop(self, planet, to_storage=False, chance_scale=1.0, at=None):
+        """Award one bonus; player and dispatch discoveries share a cooldown.
+
+        Rentals are the primary supply and do not consume this cooldown.
+        Historical dispatch deliveries must use their actual storage arrival time.
+        """
+        resource = planet.rare_resource
+        now = self.effective_time if at is None else at
+        if (self.result is not None or resource is None or now > self.effective_time
+                or now < self.rare_next_at[resource]):
+            return None
+        if not to_storage and (self.session_over or
+                (self.rewards[resource] == 0 and resource not in self.staged_materials
+                 and self.inventory_free == 0)):
+            return None
+        if self.rng.random() >= planet.rare_chance*chance_scale:
+            return None
+        if to_storage:
+            self.resource_storage[resource] += 1
+        elif not self.receive_resource(resource, 1):
+            return None
+        self.rare_next_at[resource] = now + RARE_DROP_COOLDOWNS[resource]
+        return resource
 
     def equip_minion(self, index, item):
         if self.session_over:

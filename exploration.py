@@ -14,6 +14,8 @@ class Planet:
     resources: tuple
     flight_seconds: int
     danger: int
+    rare_resource: str | None = None
+    rare_chance: float = 0.0
 
 
 PLANETS = (
@@ -23,12 +25,15 @@ PLANETS = (
     Planet('mars', '화성', ('mat_01', 'mat_03'), 5, 1),
     Planet('jupiter', '목성', ('mat_02', 'mat_01'), 7, 3),
     Planet('saturn', '토성', ('mat_02', 'mat_01'), 8, 3),
-    Planet('uranus', '천왕성', ('item_chip', 'mat_02'), 9, 4),
-    Planet('neptune', '해왕성', ('item_chip', 'mat_02'), 10, 4),
-    Planet('sun', '태양', ('item_core',), 12, 5),
+    Planet('uranus', '천왕성', ('mat_02', 'mat_03'), 9, 4, 'item_chip', 0.25),
+    Planet('neptune', '해왕성', ('mat_02', 'mat_01'), 10, 4, 'item_chip', 0.35),
+    Planet('sun', '태양', ('mat_02', 'mat_03'), 12, 5, 'item_core', 0.20),
 )
 SURFACE_ROOM = Rect(55, 90, 1225, 635)
 SHIP_OBSTACLE = Rect(80, 350, 220, 425)
+RARE_DROP_COOLDOWNS = {'item_chip': 75, 'item_core': 150}
+MINION_RARE_CHANCE_SCALE = 0.35
+
 LANDING_POINT = (285, 320)
 GEAR_CATEGORIES = ('drill', 'suit', 'oxygen')
 NODE_POSITIONS = ((500, 420), (700, 510), (920, 410), (1090, 525),
@@ -268,6 +273,12 @@ class Expedition:
                         self.earned[node.resource] += 1
                         node.remaining -= 1
                         node.progress -= 1.6
+                        if node.remaining == 0:
+                            rare = self.state.try_rare_drop(self.planet)
+                            if rare is not None:
+                                self.earned[rare] += 1
+                                label = '정밀제어칩' if rare == 'item_chip' else '고출력 코어'
+                                self.announce(f'희귀 재료 발견 · {label} +1!')
         for node in self.nodes:
             if node.explosion_at is not None and self.surface_time >= node.explosion_at:
                 self.blasts.append((node.x, node.y, self.surface_time + 0.6))
