@@ -21,6 +21,57 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_flight()
         self.assertTrue(self.expedition.leave_ship(self.player)[0])
 
+    def test_reentering_ship_does_not_reset_depleted_or_partial_deposits(self):
+        self.land()
+        original = self.expedition.nodes
+        original[0].remaining = 0
+        original[1].remaining = 2
+        self.expedition.surface_time = 7
+        original[1].explosion_at = 8
+        self.assertTrue(self.expedition.return_to_ship(self.player))
+        self.assertTrue(self.expedition.leave_ship(self.player)[0])
+        self.assertIs(self.expedition.nodes, original)
+        self.assertEqual([node.remaining for node in original[:2]], [0, 2])
+        self.assertEqual(self.expedition.surface_time, 7)
+        self.assertEqual(original[1].explosion_at, 8)
+
+    def test_resources_refresh_at_thirty_seconds_while_inside_ship(self):
+        self.land()
+        original = self.expedition.nodes
+        original[0].remaining = 0
+        self.expedition.return_to_ship(self.player)
+        deadline = self.expedition.resource_refresh_at[self.expedition.planet]
+        self.now = deadline - .001
+        self.expedition.update_flight()
+        self.assertEqual(original[0].remaining, 0)
+        self.now = deadline
+        self.expedition.update_flight()
+        self.assertTrue(self.expedition.leave_ship(self.player)[0])
+        self.assertIsNot(self.expedition.nodes, original)
+        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.assertEqual(self.expedition.resource_refresh_at[self.expedition.planet], deadline+30)
+
+    def test_resources_refresh_outside_and_delayed_updates_keep_the_interval(self):
+        self.land()
+        self.expedition.nodes[0].remaining = 0
+        deadline = self.expedition.resource_refresh_at[self.expedition.planet]
+        self.now = deadline+65
+        self.expedition.update_surface(self.player, .01)
+        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.assertEqual(self.expedition.resource_refresh_at[self.expedition.planet], deadline+90)
+
+    def test_visiting_another_planet_does_not_refill_previous_planet_early(self):
+        self.land(0)
+        original = self.expedition.nodes
+        original[0].remaining = 0
+        self.expedition.return_to_ship(self.player)
+        self.land(2)
+        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.expedition.return_to_ship(self.player)
+        self.land(0)
+        self.assertIs(self.expedition.nodes, original)
+        self.assertEqual(original[0].remaining, 0)
+
     def test_exact_resource_tables(self):
         self.assertEqual([planet.resources for planet in PLANETS], [
             ('mat_01','mat_03'), ('mat_01','mat_03'), ('mat_03',), ('mat_01','mat_03'),

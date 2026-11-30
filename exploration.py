@@ -33,6 +33,7 @@ SURFACE_ROOM = Rect(55, 90, 1225, 635)
 SHIP_OBSTACLE = Rect(80, 350, 220, 425)
 RARE_DROP_COOLDOWNS = {'item_chip': 75, 'item_core': 150}
 MINION_RARE_CHANCE_SCALE = 0.35
+RESOURCE_REFRESH_SECONDS = 30
 
 LANDING_POINT = (285, 320)
 GEAR_CATEGORIES = ('drill', 'suit', 'oxygen')
@@ -86,6 +87,9 @@ class Expedition:
         self.drill_power = 1.0
         self.armor = 1.0
         self.nodes = []
+        self.planet_resources = {}
+        self.resource_refresh_at = {}
+        self.planet_surface_times = {}
         self.aliens = []
         self.earned = Counter()
         self.notice = ''
@@ -154,12 +158,37 @@ class Expedition:
         return True, ''
 
     def update_flight(self):
+        self.update_resources()
         if self.state.session_over:
             return
         if self.flying and self.state.clock() >= self.arrival_at:
             self.planet = self.flight_destination
+            self.ensure_resources(self.planet)
             self.arrival_at = None
             self.announce(f'{self.planet.name}에 도착했습니다. 우주선 밖으로 나갈 수 있습니다.')
+
+    def make_resources(self, planet):
+        return [Deposit(x, y, planet.resources[index % len(planet.resources)],
+                              8 + planet.danger, unstable=index % 3 == 1)
+                      for index, (x, y) in enumerate(NODE_POSITIONS)]
+
+    def ensure_resources(self, planet):
+        if planet not in self.planet_resources:
+            self.planet_resources[planet] = self.make_resources(planet)
+            self.resource_refresh_at[planet] = self.state.effective_time + RESOURCE_REFRESH_SECONDS
+
+    def update_resources(self):
+        if self.state.session_over:
+            return
+        now = self.state.effective_time
+        for planet, deadline in self.resource_refresh_at.items():
+            if now >= deadline:
+                self.planet_resources[planet] = self.make_resources(planet)
+                periods = int((now-deadline) // RESOURCE_REFRESH_SECONDS) + 1
+                self.resource_refresh_at[planet] = deadline + periods * RESOURCE_REFRESH_SECONDS
+                if self.planet == planet:
+                    self.nodes = self.planet_resources[planet]
+                    self.mining_node = None
 
     def disembark_status(self):
         allowed, reason = self.launch_status()
@@ -184,14 +213,14 @@ class Expedition:
         self.oxygen = float(self.max_oxygen)
         self.health = 100.0
         self.outside = True
-        self.surface_time = 0.0
+        self.surface_time = self.planet_surface_times.get(self.planet, 0.0)
         self.attack_ready_at = 0.0
         self.mining_node = None
         self.earned.clear()
         self.blasts.clear()
-        self.nodes = [Deposit(x, y, self.planet.resources[index % len(self.planet.resources)],
-                              8 + self.planet.danger, unstable=index % 3 == 1)
-                      for index, (x, y) in enumerate(NODE_POSITIONS)]
+        self.ensure_resources(self.planet)
+        self.update_resources()
+        self.nodes = self.planet_resources[self.planet]
         self.aliens = [Alien(1080, 340), Alien(760, 580)]
         player.x, player.y = LANDING_POINT
         return True, ''
@@ -214,6 +243,7 @@ class Expedition:
                 inventory = self.state.resource_inventory(image)
                 inventory[image] -= min(inventory[image], quantity)
         self.outside = False
+        self.planet_surface_times[self.planet] = self.surface_time
         self.mining_node = None
         self.earned.clear()
         player.x, player.y = 640, 130
@@ -248,6 +278,7 @@ class Expedition:
         return True
 
     def update_surface(self, player, dt, mining=False):
+        self.update_resources()
         if not self.outside or self.state.session_over or dt <= 0:
             return
         # Substeps keep damage, mining and timed warnings consistent across frame rates.

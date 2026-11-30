@@ -355,7 +355,7 @@ Use case: stylized-concept. Production-ready equipment inventory sprite for a pi
 가방을 열어도 산소와 위험 요소의 시간은 흐릅니다.
 체력이 0이 되면 공방으로 구조되고 이번 탐사 채집물을 잃습니다.
 출발 전 보유 자원과 장비는 보존합니다. 정상 귀환 시 채집물이 유지됩니다.
-우주선에서 다시 하선하면 체력·산소가 충전되고 새 광맥을 탐사합니다.
+우주선에서 다시 하선하면 체력·산소가 충전되며, 광맥 잔량은 행성별 30초 갱신 시각까지 유지합니다.
 기존 20분 운영 시간은 비행·탐사 중에도 계속 흐릅니다.
 
 ### 장비 성능과 위험 요소
@@ -490,3 +490,5 @@ Use case: stylized-concept. A single wide horizontal notification banner frame f
 ```text
 Use case: stylized-concept. Create an exact 2 columns by 2 rows sprite sheet of FOUR sequential opening animation frames of the mystery chest in the supplied reference. The reference defines the same blue-grey sci-fi chest with brass rim and dark teal front panel. Read top left to top right then bottom left to bottom right. Frame 1 fully closed with the golden question mark. Frame 2 lid beginning to lift with a narrow golden light seam. Frame 3 lid halfway open with warm cyan/gold light from inside. Frame 4 lid fully open with a bright contained golden interior and a few small sparkles. Each of the four cells is exactly equal sized, square, with the chest centered at the same scale and its base aligned to the same baseline. Entire chest and lid stay within each cell with transparent margins. True transparent background in all gaps, no grid lines, no labels, no numbering, no captions, no scenery. Crisp chunky pixel art, full sheet square. Do not add additional chests or frames.
 ```
+
+행성 광맥은 첫 도착부터 행성별 30초 간격으로 갱신됩니다. 우주선 귀환·재출입이나 다른 행성으로의 이동은 채굴 잔량과 갱신 시각을 초기화하지 않습니다. 행성 밖에서 채굴 중이거나 우주선 안에 있어도 갱신 시간이 흐릅니다.
