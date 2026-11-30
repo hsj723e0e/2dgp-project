@@ -183,7 +183,7 @@ class FullProgressionTests(unittest.TestCase):
         state.current_order = Order(199, 'npc_novice', (('eq_drill_01', 1),))
         self.assertTrue(state.sell_order(199)[0])
         craft("eq_drill_01")
-        self.assertTrue(state.add_equipment("eq_drill_advanced",1))
+        craft("eq_drill_advanced")
         self.assertTrue(state.craft_personal(PERSONAL_IDS[0])[0])
         now[0] += 20
         state.update_crafting()

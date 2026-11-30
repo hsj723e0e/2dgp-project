@@ -16,6 +16,37 @@ class BalanceTests(unittest.TestCase):
         self.state = GameState(clock=lambda: self.now, rng=random.Random(4))
         self.state.rng.random = Mock(return_value=0)
 
+    def test_sale_margins_and_tier_progression(self):
+        for equipment, recipe in RECIPES.items():
+            with self.subTest(equipment=equipment):
+                self.assertTrue(set(recipe.ingredients) <= MATERIAL_PRICES.keys())
+                material_value = sum(MATERIAL_PRICES[image]*count for image, count in recipe.ingredients.items())
+                self.assertGreater(SALE_PRICES[equipment], material_value)
+                self.assertTrue(all(count > 0 for count in recipe.ingredients.values()))
+        for category in ('drill', 'suit', 'oxygen'):
+            items = [f'eq_{category}_{tier}' for tier in ('01', '02', 'advanced')]
+            self.assertEqual(sorted(SALE_PRICES[image] for image in items), [SALE_PRICES[image] for image in items])
+
+    def test_beginner_can_open_workbench_and_finish_any_first_order_without_mining(self):
+        for seed in range(30):
+            now = [0]
+            state = GameState(clock=lambda: now[0], rng=random.Random(seed), starter_equipment=True)
+            protected = {item.unit_id for item in state.inventory_items()}
+            order = state.current_order
+            self.assertTrue(state.unlock_workbench(0)[0])
+            for image, count in order.requirements:
+                for _ in range(count):
+                    for resource, needed in RECIPES[image].ingredients.items():
+                        self.assertTrue(state.withdraw_resource(resource, needed)[0])
+                    self.assertTrue(state.start_craft(image)[0])
+                    now[0] += RECIPES[image].seconds
+                    self.assertEqual(state.update_crafting(), image)
+            selected = tuple(u.identifier for image, count in order.requirements
+                             for u in state.available_units(image) if u.identifier not in protected)
+            self.assertTrue(state.sell_order(order.identifier, selected)[0])
+            self.assertGreater(state.coins, 0)
+            self.assertTrue(protected <= {item.unit_id for item in state.inventory_items()})
+
     def test_customer_demand_grows_after_three_and_eight_minutes(self):
         self.state.rng = random.Random(42)
         for at, pool in ((179, tuple(RECIPES)[:3]), (180, tuple(RECIPES)[:6]), (480, tuple(RECIPES))):

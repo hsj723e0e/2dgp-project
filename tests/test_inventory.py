@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from game_state import GameState, PERSONAL_IDS
+from game_state import GameState, PERSONAL_IDS, PERSONAL_CORE_COST
 from orders import Order, RENTAL_DURATIONS
 
 
@@ -13,7 +13,7 @@ class InventoryTests(unittest.TestCase):
 
     def test_materials_and_rewards_stack_but_each_equipment_has_its_own_slot(self):
         self.state.materials["mat_01"] = 999
-        self.state.rewards["item_core"] = 12
+        self.state.rewards["item_core"] = PERSONAL_CORE_COST
         self.state.add_equipment("eq_drill_01", 2)
         items = self.state.inventory_items()
         self.assertEqual(len(items), 4)
@@ -128,17 +128,17 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.state.personal_equipment[PERSONAL_IDS[0]],0)
         self.assertEqual(self.state.inventory_used,9)
 
-    def test_cheat_fills_all_material_stacks_without_creating_equipment_or_rewards(self):
+    def test_cheat_fills_all_material_stacks_and_rare_resources_without_creating_equipment(self):
         self.state.add_equipment("eq_drill_01", 2)
         equipment = self.state.equipment.copy()
         rewards = self.state.rewards.copy()
         self.state.apply_cheat()
         self.state.apply_cheat()
-        self.assertEqual(self.state.coins, 999)
+        self.assertEqual(self.state.coins, 99999)
         self.assertTrue(all(count == 999 for count in self.state.materials.values()))
         self.assertEqual(self.state.equipment, equipment)
-        self.assertEqual(self.state.rewards, rewards)
-        self.assertEqual(self.state.inventory_used, 5)
+        self.assertEqual(self.state.rewards, {**rewards, "item_chip": 999, "item_core": 999})
+        self.assertEqual(self.state.inventory_used, 7)
 
     def test_cheat_stores_only_needed_equipment_and_preserves_levels(self):
         self.state.add_equipment("eq_drill_01", 9)
@@ -147,19 +147,19 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(self.state.apply_cheat()[0])
         self.assertTrue(all(count == 999 for count in self.state.materials.values()))
         self.assertEqual(self.state.inventory_used, 9)
-        self.assertEqual(self.state.equipment["eq_drill_01"], 6)
-        self.assertEqual(self.state.storage_units["eq_drill_01"], list(units[:3]))
+        self.assertEqual(self.state.equipment["eq_drill_01"], 4)
+        self.assertEqual(self.state.storage_units["eq_drill_01"], list(units[:5]))
         self.assertEqual(units[0].level, 7)
         self.state.apply_cheat()
-        self.assertEqual(len(self.state.storage_units["eq_drill_01"]), 3)
+        self.assertEqual(len(self.state.storage_units["eq_drill_01"]), 5)
 
     def test_cheat_skips_full_chests_and_moves_another_equipment_type(self):
         self.state.storage_units["eq_drill_01"] = [self.state.new_equipment_unit("eq_drill_01") for _ in range(28)]
-        self.state.add_equipment("eq_drill_01", 6)
-        self.state.add_equipment("eq_suit_01", 3)
+        self.state.add_equipment("eq_drill_01", 4)
+        self.state.add_equipment("eq_suit_01", 5)
         self.assertTrue(self.state.apply_cheat()[0])
         self.assertEqual(len(self.state.storage_units["eq_drill_01"]), 28)
-        self.assertEqual(len(self.state.storage_units["eq_suit_01"]), 3)
+        self.assertEqual(len(self.state.storage_units["eq_suit_01"]), 5)
         self.assertEqual(self.state.inventory_used, 9)
 
     def test_cheat_does_not_overfill_or_partially_move_items_when_storage_is_insufficient(self):
@@ -174,7 +174,7 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.state.inventory_used, 9)
         self.assertTrue(all(count == 0 for count in self.state.materials.values()))
         self.state.store_equipment("eq_drill_01", before[0].identifier)
-        self.state.take_units(before[1:3])
+        self.state.take_units(before[1:5])
         self.assertTrue(self.state.apply_cheat()[0])
         self.assertTrue(all(count == 999 for count in self.state.materials.values()))
         self.assertEqual(self.state.inventory_used, 9)

@@ -204,7 +204,7 @@ class CraftMaterialStagingTests(unittest.TestCase):
     def test_cheat_replenishes_coins_and_materials_and_preserves_staging(self):
         self.state.stage_craft_material("eq_suit_01", "mat_01")
         self.state.apply_cheat()
-        self.assertEqual(self.state.coins, 999)
+        self.assertEqual(self.state.coins, 99999)
         self.assertEqual(self.state.materials, {"mat_01": 999, "mat_02": 999, "mat_03": 999})
         self.assertEqual(self.state.staged_materials, {"mat_01": 3})
 

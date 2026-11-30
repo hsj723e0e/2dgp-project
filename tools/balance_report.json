@@ -1,0 +1,218 @@
+{
+  "seeds": 50,
+  "assumptions": "Repeatable economy benchmark, not a human playtest.\n\nUses real crafting, customer, rental, inventory, dispatch and mining APIs. The\nscript keeps starter exploration gear, buys no materials and uses no cheats.\nWalking/menu actions have fixed allowances. Mining targets safe veins; monsters\nare omitted and a 12-second combat allowance is charged per trip. This measures\nan efficient economy route, not survival difficulty or player decision time.",
+  "results": {
+    "sales": {
+      "first_sale": {
+        "reached": 50,
+        "median": 12.0,
+        "minimum": 10.0,
+        "maximum": 24.0
+      },
+      "first_minion": {
+        "reached": 50,
+        "median": 430.0,
+        "minimum": 317.0,
+        "maximum": 474.0
+      },
+      "first_personal": null,
+      "coins": {
+        "reached": 50,
+        "median": 6381.0,
+        "minimum": 4988,
+        "maximum": 7908
+      },
+      "sold": {
+        "reached": 50,
+        "median": 15.0,
+        "minimum": 12,
+        "maximum": 23
+      },
+      "rentals": {
+        "reached": 50,
+        "median": 0.0,
+        "minimum": 0,
+        "maximum": 0
+      },
+      "lost": {
+        "reached": 50,
+        "median": 0.0,
+        "minimum": 0,
+        "maximum": 0
+      },
+      "crafted": {
+        "reached": 50,
+        "median": 30.5,
+        "minimum": 25,
+        "maximum": 35
+      },
+      "mining_trips": {
+        "reached": 50,
+        "median": 7.0,
+        "minimum": 6,
+        "maximum": 8
+      },
+      "personal_level": null,
+      "chips": {
+        "reached": 50,
+        "median": 0.0,
+        "minimum": 0,
+        "maximum": 0
+      },
+      "cores": {
+        "reached": 50,
+        "median": 0.0,
+        "minimum": 0,
+        "maximum": 0
+      }
+    },
+    "mixed": {
+      "first_sale": {
+        "reached": 50,
+        "median": 12.0,
+        "minimum": 10.0,
+        "maximum": 24.0
+      },
+      "first_minion": {
+        "reached": 50,
+        "median": 430.0,
+        "minimum": 317.0,
+        "maximum": 474.0
+      },
+      "first_personal": {
+        "reached": 40,
+        "median": 937.5,
+        "minimum": 717.0,
+        "maximum": 1179.0
+      },
+      "coins": {
+        "reached": 50,
+        "median": 4027.5,
+        "minimum": 1554,
+        "maximum": 7683
+      },
+      "sold": {
+        "reached": 50,
+        "median": 10.0,
+        "minimum": 6,
+        "maximum": 16
+      },
+      "rentals": {
+        "reached": 50,
+        "median": 6.0,
+        "minimum": 2,
+        "maximum": 13
+      },
+      "lost": {
+        "reached": 50,
+        "median": 1.0,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "crafted": {
+        "reached": 50,
+        "median": 27.5,
+        "minimum": 21,
+        "maximum": 33
+      },
+      "mining_trips": {
+        "reached": 50,
+        "median": 7.0,
+        "minimum": 6,
+        "maximum": 8
+      },
+      "personal_level": {
+        "reached": 40,
+        "median": 3.0,
+        "minimum": 0,
+        "maximum": 6
+      },
+      "chips": {
+        "reached": 50,
+        "median": 1.0,
+        "minimum": 0,
+        "maximum": 6
+      },
+      "cores": {
+        "reached": 50,
+        "median": 2.0,
+        "minimum": 0,
+        "maximum": 8
+      }
+    },
+    "rentals": {
+      "first_sale": {
+        "reached": 50,
+        "median": 12.0,
+        "minimum": 10.0,
+        "maximum": 24.0
+      },
+      "first_minion": {
+        "reached": 50,
+        "median": 784.0,
+        "minimum": 351.0,
+        "maximum": 1171.4
+      },
+      "first_personal": {
+        "reached": 47,
+        "median": 833.0,
+        "minimum": 530.0,
+        "maximum": 1164.0
+      },
+      "coins": {
+        "reached": 50,
+        "median": 4026.0,
+        "minimum": 619,
+        "maximum": 6859
+      },
+      "sold": {
+        "reached": 50,
+        "median": 7.0,
+        "minimum": 3,
+        "maximum": 15
+      },
+      "rentals": {
+        "reached": 50,
+        "median": 9.0,
+        "minimum": 4,
+        "maximum": 13
+      },
+      "lost": {
+        "reached": 50,
+        "median": 1.0,
+        "minimum": 0,
+        "maximum": 3
+      },
+      "crafted": {
+        "reached": 50,
+        "median": 24.0,
+        "minimum": 18,
+        "maximum": 33
+      },
+      "mining_trips": {
+        "reached": 50,
+        "median": 7.0,
+        "minimum": 6,
+        "maximum": 8
+      },
+      "personal_level": {
+        "reached": 47,
+        "median": 5,
+        "minimum": 1,
+        "maximum": 8
+      },
+      "chips": {
+        "reached": 50,
+        "median": 1.0,
+        "minimum": 0,
+        "maximum": 10
+      },
+      "cores": {
+        "reached": 50,
+        "median": 2.0,
+        "minimum": 0,
+        "maximum": 5
+      }
+    }
+  }
+}

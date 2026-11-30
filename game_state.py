@@ -21,6 +21,7 @@ MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
 CUSTOMER_INTERVAL = 8
 PERSONAL_CORE_COST = 6
 PERSONAL_CRAFT_SECONDS = 20
+PERSONAL_CHIP_COST = 1
 PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
 INVENTORY_CAPACITY = 9
@@ -42,9 +43,9 @@ RECIPES = {
     "eq_drill_02": Recipe({"mat_02": 2, "mat_03": 1}, 14),
     "eq_suit_02": Recipe({"mat_02": 3, "mat_03": 2}, 16),
     "eq_oxygen_02": Recipe({"mat_02": 2, "mat_03": 2}, 14),
-    "eq_drill_advanced": Recipe({"mat_02": 4, "mat_03": 3, "item_chip": 1}, 20),
-    "eq_suit_advanced": Recipe({"mat_02": 6, "mat_03": 4, "item_chip": 1}, 24),
-    "eq_oxygen_advanced": Recipe({"mat_02": 4, "mat_03": 4, "item_chip": 1}, 22),
+    "eq_drill_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 2}, 24),
+    "eq_suit_advanced": Recipe({"mat_01": 3, "mat_02": 4, "mat_03": 3}, 30),
+    "eq_oxygen_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 3}, 26),
 }
 
 
@@ -407,9 +408,10 @@ class GameState:
     def apply_cheat(self):
         if self.session_over:
             return False, "운영 시간이 종료되었습니다."
-        self.coins = 999
-        missing = [material for material in MATERIAL_PRICES
-                   if self.materials[material] == 0 and material not in self.reserved_craft_materials]
+        self.coins = 99999
+        resources = (*MATERIAL_PRICES, "item_chip", "item_core")
+        missing = [image for image in resources
+                   if self.resource_inventory(image)[image] == 0 and image not in self.reserved_craft_materials]
         needed = max(0, len(missing) - self.inventory_free)
         to_store = []
         for equipment in self.equipment:
@@ -419,16 +421,16 @@ class GameState:
             if len(to_store) == needed:
                 break
         if len(to_store) < needed:
-            for material in MATERIAL_PRICES:
+            for material in resources:
                 if material not in missing:
-                    self.materials[material] = 999
+                    self.resource_inventory(material)[material] = 999
             return False, "F10 · 코인·기존 재료 충전 / 보관함 공간 부족"
         self.take_units(to_store)
         for unit in to_store:
             self.storage_units[unit.equipment].append(unit)
-        for material in MATERIAL_PRICES:
-            self.materials[material] = 999
-        return True, "F10 · 코인·기본 재료 999 적용"
+        for material in resources:
+            self.resource_inventory(material)[material] = 999
+        return True, "F10 · 코인 99,999 / 기본·희귀 재료 각각 999 적용"
 
     @property
     def inventory_used(self):

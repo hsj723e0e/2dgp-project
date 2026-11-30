@@ -11,36 +11,35 @@ class AdvancedEquipmentTests(unittest.TestCase):
         self.state = GameState(clock=lambda: self.now, rng=random.Random(1))
         self.state.workbench_slots[0].unlocked = True
 
-    def test_each_recipe_stages_chip_and_completes_once(self):
+    def test_each_recipe_stages_common_materials_and_completes_once(self):
         for equipment in ADVANCED_EQUIPMENT:
             with self.subTest(equipment=equipment):
                 recipe = RECIPES[equipment]
-                self.state.materials.update(mat_02=20, mat_03=20)
+                self.state.materials.update(mat_01=20, mat_02=20, mat_03=20)
                 self.state.rewards['item_chip'] = 2
                 for image, quantity in recipe.ingredients.items():
                     before = self.state.resource_inventory(image)[image]
                     self.assertTrue(self.state.stage_craft_material(equipment, image)[0])
                     self.assertEqual(self.state.resource_inventory(image)[image], before - quantity)
                 self.assertTrue(self.state.start_craft(equipment)[0])
-                self.assertEqual(self.state.rewards['item_chip'], 1)
+                self.assertEqual(self.state.rewards['item_chip'], 2)
                 self.now += recipe.seconds
                 self.assertEqual(self.state.update_crafting(), equipment)
                 self.assertIsNone(self.state.update_crafting())
                 self.assertEqual(self.state.equipment[equipment], 1)
 
-    def test_staged_chip_reserves_slot_and_cancel_refunds_into_full_bag(self):
-        self.state.materials.update(mat_02=4, mat_03=3)
-        self.state.rewards['item_chip'] = 1
+    def test_staged_material_reserves_slot_and_cancel_refunds_into_full_bag(self):
+        self.state.materials.update(mat_01=2, mat_02=3, mat_03=2)
         self.state.add_equipment('eq_drill_01', 6)
-        self.assertTrue(self.state.stage_craft_material('eq_drill_advanced', 'item_chip')[0])
+        self.assertTrue(self.state.stage_craft_material('eq_drill_advanced', 'mat_01')[0])
         self.assertEqual(self.state.inventory_free, 0)
-        self.assertEqual(self.state.rewards['item_chip'], 0)
+        self.assertEqual(self.state.materials['mat_01'], 0)
         self.assertFalse(self.state.add_equipment('eq_suit_advanced', 1))
         self.state.clear_craft_materials()
-        self.assertEqual(self.state.rewards['item_chip'], 1)
+        self.assertEqual(self.state.materials['mat_01'], 2)
         self.assertEqual(self.state.inventory_used, 9)
 
-    def test_missing_chip_keeps_all_ingredients(self):
+    def test_missing_common_material_keeps_all_ingredients(self):
         self.state.materials.update(mat_02=20, mat_03=20)
         before = self.state.materials.copy()
         self.assertFalse(self.state.start_craft('eq_drill_advanced')[0])
