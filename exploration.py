@@ -162,8 +162,6 @@ class Expedition:
         if item not in self.state.inventory_items():
             return False
         token = (item.image, item.unit_id)
-        if any(token in minion.loadout.values() for minion in self.state.minions):
-            return False
         self.loadout[parts[1]] = token
         return True
 
@@ -174,9 +172,8 @@ class Expedition:
 
     def equipped_items(self):
         available = {(item.image, item.unit_id): item for item in self.state.inventory_items()}
-        reserved = {token for minion in self.state.minions for token in minion.loadout.values()}
         return {category: available[token] for category, token in self.loadout.items()
-                if token in available and token not in reserved}
+                if token in available}
 
     def launch_status(self):
         if self.state.session_over:

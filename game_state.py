@@ -6,14 +6,14 @@ from math import isfinite
 import random
 from time import monotonic
 
-from minions import Minion, MINION_PRICES, GEAR_CATEGORIES
+from minions import Minion, MinionDispatch, MINION_PRICES, GEAR_CATEGORIES, plan_dispatch
 
 from orders import (
     ADVANCED_EQUIPMENT, CUSTOMER_NAMES, CUSTOMER_WEIGHTS, EARLY_CUSTOMER_WEIGHTS,
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
-from exploration import RARE_DROP_COOLDOWNS
+from exploration import PLANETS, RARE_DROP_COOLDOWNS, MINION_RARE_CHANCE_SCALE
 from gear_balance import MAX_ENHANCEMENT, enhancement_cost, PERSONAL_CHIPS, performance
 
 
@@ -217,29 +217,122 @@ class GameState:
         self.rare_next_at[resource] = now + RARE_DROP_COOLDOWNS[resource]
         return resource
 
+    def start_minion_dispatch(self, index, planet):
+        self.update_minion_dispatches()
+        if self.session_over:
+            return False, '운영 시간이 종료되었습니다.'
+        if type(index) is not int or not 0 <= index < len(self.minions) or not self.minions[index].owned:
+            return False, '구매한 미니언을 선택하세요.'
+        if planet not in PLANETS:
+            return False, '목적지를 선택하세요.'
+        minion = self.minions[index]
+        if minion.dispatch is not None:
+            return False, '이미 파견 중인 미니언입니다.'
+        items = minion.equipped_items(self)
+        plan = plan_dispatch(items,planet)
+        mission = MinionDispatch(index,planet,self.clock(),plan.gather_seconds,plan.quantity)
+        if plan.early:
+            mission.forced_return_at=mission.gathering_at+plan.safe_seconds
+            mission.return_reason=plan.reason
+        minion.dispatch=mission
+        minion.last_dispatch=None
+        return True, f'미니언 {index + 1} · {planet.name} 파견 출발'
+
+    def recall_minion(self, index):
+        if self.session_over or type(index) is not int or not 0 <= index < len(self.minions):
+            return False, '귀환할 미니언을 선택하세요.'
+        mission = self.minions[index].dispatch
+        if mission is None or mission.phase(self.clock()) != 'gathering':
+            return False, '채집 중인 미니언을 선택하세요.'
+        mission.recalled_at = self.clock()
+        return True, '미니언이 현재까지 채집한 자원을 가지고 귀환합니다.'
+
+    def update_minion_dispatches(self):
+        if self.result is not None:
+            return
+        now = self.effective_time
+        active = sorted((minion for minion in self.minions if minion.dispatch is not None),
+                        key=lambda minion: minion.dispatch.storage_at)
+        for minion in active:
+            mission = minion.dispatch
+            if not mission.delivered and now >= mission.storage_at:
+                for resource, quantity in mission.loot().items():
+                    self.resource_storage[resource] += quantity
+                if mission.progress(mission.return_at) >= 1:
+                    self.try_rare_drop(mission.planet, to_storage=True, chance_scale=MINION_RARE_CHANCE_SCALE, at=mission.storage_at)
+                mission.delivered = True
+            if now >= mission.home_at:
+                minion.last_dispatch = mission
+                minion.dispatch = None
+
+    def try_rare_drop(self, planet, to_storage=False, chance_scale=1.0, at=None):
+        """Award one bonus; player and dispatch discoveries share a cooldown.
+
+        Rentals are the primary supply and do not consume this cooldown.
+        Historical dispatch deliveries must use their actual storage arrival time.
+        """
+        resource = planet.rare_resource
+        now = self.effective_time if at is None else at
+        if (self.result is not None or resource is None or now > self.effective_time
+                or now < self.rare_next_at[resource]):
+            return None
+        if not to_storage and (self.session_over or
+                (self.rewards[resource] == 0 and resource not in self.staged_materials
+                 and self.inventory_free == 0)):
+            return None
+        if self.rng.random() >= planet.rare_chance*chance_scale:
+            return None
+        if to_storage:
+            self.resource_storage[resource] += 1
+        elif not self.receive_resource(resource, 1):
+            return None
+        self.rare_next_at[resource] = now + RARE_DROP_COOLDOWNS[resource]
+        return resource
+
     def equip_minion(self, index, item):
         if self.session_over:
             return False, '운영 시간이 종료되었습니다.'
         if type(index) is not int or not 0 <= index < len(self.minions) or not self.minions[index].owned:
             return False, '먼저 미니언을 구매하세요.'
+        if self.minions[index].dispatch is not None:
+            return False, '파견 중에는 미니언 장비를 변경할 수 없습니다.'
         parts = item.image.split('_')
         if len(parts) < 3 or parts[0] != 'eq' or parts[1] not in GEAR_CATEGORIES:
             return False, '드릴·우주복·산소 장치만 착용할 수 있습니다.'
         if item not in self.inventory_items():
             return False, '가방에 있는 장비를 선택하세요.'
-        token = (item.image, item.unit_id)
-        for other_index, minion in enumerate(self.minions):
-            if other_index != index and token in minion.loadout.values():
-                return False, '다른 미니언이 착용 중인 장비입니다.'
-        self.minions[index].loadout[parts[1]] = token
+        minion = self.minions[index]
+        category = parts[1]
+        previous = minion.equipped_items(self).get(category)
+        if item.unit_id is not None:
+            unit = next(unit for unit in self.available_units(item.image)
+                        if unit.identifier == item.unit_id)
+            self.take_units((unit,))
+        minion.loadout[category] = item
+        if previous is not None and previous.unit_id is not None:
+            self.return_units((EquipmentUnit(previous.unit_id, previous.image, previous.level),))
         return True, '미니언에게 장비를 착용시켰습니다.'
 
     def unequip_minion(self, index, category):
         if self.session_over or type(index) is not int or not 0 <= index < len(self.minions):
             return False, '장비를 해제할 수 없습니다.'
-        if self.minions[index].loadout.pop(category, None) is None:
+        minion = self.minions[index]
+        if minion.dispatch is not None:
+            return False, '파견 중에는 미니언 장비를 변경할 수 없습니다.'
+        item = minion.equipped_items(self).get(category)
+        if item is None:
             return False, '착용한 장비가 없습니다.'
-        return True, '미니언의 장비를 해제했습니다.'
+        if self.inventory_free == 0:
+            return False, '가방이 가득 찼습니다. 빈칸을 만든 뒤 해제하세요.'
+        del minion.loadout[category]
+        if item.unit_id is not None:
+            self.return_units((EquipmentUnit(item.unit_id, item.image, item.level),))
+        return True, '미니언의 장비를 가방으로 돌려받았습니다.'
+
+    @property
+    def minion_personal_equipment(self):
+        return {item.image for minion in self.minions for item in minion.loadout.values()
+                if item.unit_id is None}
 
     @property
     def session_remaining(self):
@@ -255,6 +348,7 @@ class GameState:
 
     def finish_session(self):
         if self.result is None and self.session_over:
+            self.update_minion_dispatches()
             self.clear_craft_materials()
             self.update_crafting()
             self.update_rentals()
@@ -302,7 +396,8 @@ class GameState:
         return (material_slots + sum(quantity > 0 or image in self.staged_materials
                                    for image, quantity in self.rewards.items())
                 + sum(self.equipment.values())
-                + sum(level is not None for level in self.personal_equipment.values()))
+                + sum(level is not None and image not in self.minion_personal_equipment
+                      for image, level in self.personal_equipment.items()))
 
     @property
     def inventory_free(self):
@@ -321,7 +416,7 @@ class GameState:
             if quantity > 0:
                 items.append(InventoryItem(image, quantity))
         for image, level in self.personal_equipment.items():
-            if level is not None:
+            if level is not None and image not in self.minion_personal_equipment:
                 items.append(InventoryItem(image, level=level))
         return tuple(items)
 
@@ -461,10 +556,6 @@ class GameState:
 
     def take_units(self, units):
         for unit in units:
-            token = (unit.equipment, unit.identifier)
-            for minion in self.minions:
-                minion.loadout = {category: equipped for category, equipped in minion.loadout.items()
-                                  if equipped != token}
             self.equipment_units[unit.equipment].remove(unit)
             self.equipment[unit.equipment] -= 1
 

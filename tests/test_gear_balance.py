@@ -88,6 +88,20 @@ class GearBalanceTests(unittest.TestCase):
         self.assertLessEqual(alien.health,0)
         self.assertGreater(exp.health,80)
 
+    def test_minion_dispatch_also_preserves_tier_equivalence(self):
+        def dispatch(tier,level):
+            state,exp,player=prepare('earth',tier,level)
+            state.minions[0].owned=True
+            for item in tuple(state.inventory_items()):
+                self.assertTrue(state.equip_minion(0,item)[0])
+            self.assertTrue(state.start_minion_dispatch(0,PLANETS[2])[0])
+            mission=state.minions[0].dispatch
+            return mission.gather_seconds,mission.quantity
+        for tier in range(1,4):
+            left,right=dispatch(tier,3),dispatch(tier+1,0)
+            self.assertEqual(left,right)
+            self.assertLess(dispatch(tier,4)[0],right[0])
+
     def test_enemy_visuals_use_sprite_effects_and_not_primitive_range_calls(self):
         import enemy_vfx
         tree=ast.parse(Path(enemy_vfx.__file__).read_text(encoding='utf-8'))

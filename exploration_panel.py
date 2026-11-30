@@ -7,11 +7,13 @@ import sdl2
 import sdl2.sdlttf
 from pico2d import pico2d as p2
 
+from dispatch_panel import (DISPATCH_BUTTON, DispatchPanel, draw_dispatch_details, draw_gathering_status,
+                            planet_missions, recall_bounds)
 from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS, MINION_RARE_CHANCE_SCALE
-from inventory_panel import ITEM_NAMES
 from surface_assets import ORE_ROWS
 from biomes import BIOMES
 from enemy_vfx import draw_enemy_vfx
+from inventory_panel import ITEM_NAMES
 from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
 
@@ -46,6 +48,12 @@ def draw_drop_notice(game, y, label, resource, color):
 class FlightPanel:
     def __init__(self, game):
         self.game = game
+        self.dispatch_panel = DispatchPanel(game, self)
+        self.reset()
+
+    def reset(self):
+        self.dispatch_open = False
+        self.dispatch_planet = None
 
     def handle_event(self, event):
         game = self.game
@@ -53,7 +61,10 @@ class FlightPanel:
             game.mouse = event.x, 720 - event.y
         elif event.type == sdl2.SDL_KEYDOWN:
             if event.key in (sdl2.SDLK_ESCAPE, sdl2.SDLK_e, sdl2.SDLK_RETURN):
-                game.navigation_open = False
+                if self.dispatch_open:
+                    self.dispatch_open = False
+                else:
+                    game.navigation_open = False
         elif event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT:
             game.mouse = event.x, 720 - event.y
             self.handle_click(*game.mouse)
@@ -61,6 +72,20 @@ class FlightPanel:
     def handle_click(self, x, y):
         game = self.game
         expedition = game.expedition
+        if self.dispatch_open:
+            self.dispatch_panel.handle_click(x, y)
+            return
+        for slot, (index, mission) in enumerate(planet_missions(game.state, expedition.destination)):
+            if contains(recall_bounds(slot), x, y):
+                _, message = game.state.recall_minion(index)
+                expedition.announce(message)
+                return
+        if contains(DISPATCH_BUTTON, x, y):
+            self.dispatch_planet = expedition.destination
+            self.dispatch_open = True
+            game.feedback = ''
+            game.feedback_success = True
+            return
         if contains(NAV_CLOSE, x, y):
             game.navigation_open = False
         elif contains(LAUNCH, x, y):
@@ -87,6 +112,19 @@ class FlightPanel:
         for index, planet in enumerate(PLANETS):
             left, bottom, right, top = planet_bounds(index)
             selected = expedition.destination == planet
+            missions = planet_missions(game.state, planet)
+            if missions:
+                fill_rect(left, bottom, right-left, top-bottom, GOLD if selected else (61, 79, 93))
+                fill_rect(left+2, bottom+2, right-left-4, top-bottom-4, INK)
+                game.text(left+12, top-19, planet.name, 22, GOLD if selected else CREAM)
+                names = '·'.join(str(index+1) for index, _ in missions)
+                game.text(left+12, top-42, '미니언 ' + names, 15, CYAN)
+                mission = next((mission for _, mission in missions
+                                if mission.phase(game.state.effective_time) == 'gathering'), missions[0][1])
+                now = game.state.effective_time
+                draw_gathering_status(game, mission, (left+9, bottom+7, right-9, bottom+33),
+                                      now, [item for _, item in missions])
+                continue
             fill_rect(left, bottom, right-left, top-bottom, GOLD if selected else (61, 79, 93))
             game.exploration_images[planet.image].draw((left+right)/2, (top+bottom)/2, right-left-4, top-bottom-4)
             fill_rect(left+2, bottom+2, right-left-4, top-bottom-4, INK, 175)
@@ -96,12 +134,17 @@ class FlightPanel:
                 draw_item_icon(game, resource, left+28+offset*44, bottom+26, 34, 34)
             if planet.rare_resource:
                 game.text(left+101, bottom+49, f'{planet.rare_chance:.0%}', 15, GOLD)
-        game.text(750, 552, expedition.destination.name + ' · 탐사 정보', 22)
-        frame = PLANETS.index(expedition.destination)
-        game.airlock.planets.draw_frame(frame, 940, 380,
-            300/game.airlock.planets.frames[frame]['frame']['w'])
+        missions = planet_missions(game.state, expedition.destination)
+        if missions:
+            draw_dispatch_details(game, missions)
+        else:
+            game.text(750, 552, expedition.destination.name + ' · 탐사 정보', 22)
+            frame = PLANETS.index(expedition.destination)
+            game.airlock.planets.draw_frame(frame, 940, 380,
+                300/game.airlock.planets.frames[frame]['frame']['w'])
         allowed, reason = expedition.launch_status()
         game.draw_button(LAUNCH, '비행 시작', allowed)
+        game.draw_button(DISPATCH_BUTTON, '미니언 파견', not game.state.session_over)
         if expedition.destination.rare_resource:
             planet = expedition.destination
             draw_drop_notice(game, 204, f'채굴완료시 {planet.rare_chance:.0%} 확률로',
@@ -118,6 +161,8 @@ class FlightPanel:
             game.text(140, 207, reason or '목적지를 선택하고 비행을 시작하세요.', 15, MUTED)
         if expedition.notice:
             game.text(140, 96, expedition.notice, 15, GOLD)
+        if self.dispatch_open:
+            self.dispatch_panel.draw()
 
 
 class SurfaceView:

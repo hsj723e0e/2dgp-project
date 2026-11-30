@@ -151,6 +151,7 @@ class Game:
         self.next_drill_sound = 0.0
         self.navigation_open = False
         self.airlock.reset()
+        self.flight_panel.reset()
         self.running = True
 
     def close_panel(self):
@@ -314,6 +315,7 @@ class Game:
         self.text((left + right - text_width.value) / 2, (bottom + top) / 2 + 1, label, 18, INK)
 
     def update(self, dt):
+        self.state.update_minion_dispatches()
         completed = self.state.update_crafting()
         if completed in self.state.personal_equipment:
             self.feedback_success = True

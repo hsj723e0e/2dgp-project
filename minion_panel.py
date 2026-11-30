@@ -2,7 +2,7 @@
 
 from inventory_panel import (BAG_ORIGIN, BORDER, CLOSE_BAG, EQUIPMENT_ORIGIN, GEAR_LABELS,
                              ITEM_NAMES, SLOT_SIZE, SURFACE, contains, draw_grid, slot_bounds)
-from minions import GEAR_CATEGORIES
+from minions import GEAR_CATEGORIES, DISPATCH_LABELS
 from minion_view import draw_minion
 from ui import CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
@@ -74,7 +74,20 @@ class MinionPanel:
                 else:
                     game.text(right + 16, bottom + 17, '미착용', 15, MUTED)
             draw_minion(game, index, 575, 339, 1.5)
-            game.text(308, 230, '가방 장비 클릭 · 착용 / 착용 칸 클릭 · 해제', 15, MUTED)
-        if game.feedback:
+            if minion.dispatch is not None:
+                mission = minion.dispatch
+                phase = mission.phase(game.state.effective_time)
+                game.text(308, 258, mission.planet.name+' · '+mission.return_label(game.state.effective_time), 18, GOLD)
+                game.text(308, 230, '공방으로 복귀하면 장비를 변경할 수 있습니다.', 15, MUTED)
+            else:
+                last=minion.last_dispatch
+                if last is not None:
+                    amount=sum(last.loot().values())
+                    result=last.outcome_reason
+                    game.text(308,258,f'최근 파견 · {result} · 회수 {amount}개',15,GOLD)
+                game.text(308, 230, '가방 장비 클릭 · 착용 / 착용 칸 클릭 · 해제', 15, MUTED)
+        stale_departure = (minion.dispatch is None and minion.last_dispatch is not None
+                           and game.feedback.startswith(f'미니언 {index+1} ·') and '파견 출발' in game.feedback)
+        if game.feedback and not stale_departure:
             game.text(308, 205, game.feedback, 15, CYAN if game.feedback_success else RED)
         game.draw_button(CLOSE_BAG, '닫기')

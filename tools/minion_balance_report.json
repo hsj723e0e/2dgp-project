@@ -1,0 +1,725 @@
+{
+  "scope": "Static equipment snapshot and automatic-retreat forecast; no random equipment loss",
+  "rows": [
+    {
+      "planet": "수성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 16.82,
+      "planned_seconds": 43.07,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "수성",
+      "tier": 2,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 36.09,
+      "planned_seconds": 36.09,
+      "common_items_per_type": 7,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "수성",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 28.45,
+      "planned_seconds": 28.45,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "수성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 20.24,
+      "planned_seconds": 20.24,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "수성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 20.24,
+      "planned_seconds": 20.24,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "수성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 14.62,
+      "planned_seconds": 14.62,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "금성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 14.62,
+      "planned_seconds": 37.42,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "금성",
+      "tier": 2,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 31.36,
+      "planned_seconds": 31.36,
+      "common_items_per_type": 7,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "금성",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 24.72,
+      "planned_seconds": 24.72,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "금성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 17.59,
+      "planned_seconds": 17.59,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "금성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 17.59,
+      "planned_seconds": 17.59,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "금성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 12.7,
+      "planned_seconds": 12.7,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 1,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 31.77,
+      "planned_seconds": 31.77,
+      "common_items_per_type": 6,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 2,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 26.63,
+      "planned_seconds": 26.63,
+      "common_items_per_type": 7,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 20.99,
+      "planned_seconds": 20.99,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 14.93,
+      "planned_seconds": 14.93,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 14.93,
+      "planned_seconds": 14.93,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "지구",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 10.79,
+      "planned_seconds": 10.79,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "화성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 14.62,
+      "planned_seconds": 37.42,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "화성",
+      "tier": 2,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 31.36,
+      "planned_seconds": 31.36,
+      "common_items_per_type": 7,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "화성",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 24.72,
+      "planned_seconds": 24.72,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "화성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 17.59,
+      "planned_seconds": 17.59,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "화성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 17.59,
+      "planned_seconds": 17.59,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "화성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 12.7,
+      "planned_seconds": 12.7,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "목성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 7.21,
+      "planned_seconds": 48.72,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "목성",
+      "tier": 2,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 15.46,
+      "planned_seconds": 40.83,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "목성",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 32.18,
+      "planned_seconds": 32.18,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "목성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 22.9,
+      "planned_seconds": 22.9,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "목성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 22.9,
+      "planned_seconds": 22.9,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "목성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 16.54,
+      "planned_seconds": 16.54,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "토성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 8.04,
+      "planned_seconds": 54.37,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "토성",
+      "tier": 2,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 17.25,
+      "planned_seconds": 45.56,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "토성",
+      "tier": 3,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 35.91,
+      "planned_seconds": 35.91,
+      "common_items_per_type": 8,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "토성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 25.55,
+      "planned_seconds": 25.55,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "토성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 25.55,
+      "planned_seconds": 25.55,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "토성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 18.46,
+      "planned_seconds": 18.46,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "천왕성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 3.4,
+      "planned_seconds": 60.02,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "천왕성",
+      "tier": 2,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 7.3,
+      "planned_seconds": 50.29,
+      "common_items_per_type": 1,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "천왕성",
+      "tier": 3,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 14.27,
+      "planned_seconds": 39.64,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "천왕성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 28.21,
+      "planned_seconds": 28.21,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "천왕성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 28.21,
+      "planned_seconds": 28.21,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "천왕성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 20.37,
+      "planned_seconds": 20.37,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "해왕성",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 3.72,
+      "planned_seconds": 65.67,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "해왕성",
+      "tier": 2,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 7.99,
+      "planned_seconds": 55.03,
+      "common_items_per_type": 1,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "해왕성",
+      "tier": 3,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 15.61,
+      "planned_seconds": 43.37,
+      "common_items_per_type": 2,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "해왕성",
+      "tier": 3,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 30.86,
+      "planned_seconds": 30.86,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "해왕성",
+      "tier": 4,
+      "level": 0,
+      "early_return": false,
+      "exposed_seconds": 30.86,
+      "planned_seconds": 30.86,
+      "common_items_per_type": 9,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "해왕성",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 22.29,
+      "planned_seconds": 22.29,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    },
+    {
+      "planet": "태양",
+      "tier": 1,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 2.12,
+      "planned_seconds": 71.32,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "드릴 성능 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "태양",
+      "tier": 2,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 3.54,
+      "planned_seconds": 59.76,
+      "common_items_per_type": 0,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "태양",
+      "tier": 3,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 6.1,
+      "planned_seconds": 47.1,
+      "common_items_per_type": 1,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "태양",
+      "tier": 3,
+      "level": 3,
+      "early_return": true,
+      "exposed_seconds": 12.07,
+      "planned_seconds": 33.52,
+      "common_items_per_type": 3,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "태양",
+      "tier": 4,
+      "level": 0,
+      "early_return": true,
+      "exposed_seconds": 12.07,
+      "planned_seconds": 33.52,
+      "common_items_per_type": 3,
+      "rare_bonus_eligible": false,
+      "reason": "우주복 방어 부족",
+      "weak_categories": [
+        "drill",
+        "suit",
+        "oxygen"
+      ]
+    },
+    {
+      "planet": "태양",
+      "tier": 4,
+      "level": 3,
+      "early_return": false,
+      "exposed_seconds": 24.21,
+      "planned_seconds": 24.21,
+      "common_items_per_type": 10,
+      "rare_bonus_eligible": true,
+      "reason": "",
+      "weak_categories": []
+    }
+  ]
+}
