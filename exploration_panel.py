@@ -1,11 +1,13 @@
 """Flight console and the playable planetary surface UI."""
 
+import ctypes
 from math import atan2, cos, sin, tau
 
 import sdl2
+import sdl2.sdlttf
 from pico2d import pico2d as p2
 
-from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS
+from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS, MINION_RARE_CHANCE_SCALE
 from inventory_panel import ITEM_NAMES
 from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
@@ -26,6 +28,16 @@ def planet_bounds(index):
     left = 140 + index % 3 * 178
     top = 520 - index // 3 * 100
     return (left, top - 88, left + 164, top)
+
+
+def draw_drop_notice(game, y, label, resource, color):
+    game.text(750, y, label, 15, color)
+    width, height = ctypes.c_int(), ctypes.c_int()
+    sdl2.sdlttf.TTF_SizeUTF8(game.fonts[15].font, label.encode('utf-8'),
+                           ctypes.byref(width), ctypes.byref(height))
+    icon_x = 750 + width.value + 18
+    draw_item_icon(game, resource, icon_x, y, 24, 24)
+    game.text(icon_x+18, y, '드랍', 15, color)
 
 
 class FlightPanel:
@@ -85,6 +97,8 @@ class FlightPanel:
                 draw_item_icon(game, resource, left+28+offset*44, bottom+26, 34, 34)
             if planet.rare_resource:
                 game.text(left+101, bottom+49, f'{planet.rare_chance:.0%}', 15, GOLD)
+        fill_rect(736, 218, 414, 362, (61, 79, 93))
+        fill_rect(738, 220, 410, 358, (16, 30, 44))
         game.text(750, 552, '착용 중인 탐사 장비', 22)
         game.text(750, 518, '장비 변경은 캐릭터 인벤토리에서', 15, MUTED)
         items = expedition.equipped_items()
@@ -104,6 +118,13 @@ class FlightPanel:
         game.draw_button(LAUNCH, '비행 시작', allowed)
         can_disembark, _ = expedition.disembark_status()
         game.draw_button(DISEMBARK, '우주선 밖으로', can_disembark)
+        if expedition.destination.rare_resource:
+            planet = expedition.destination
+            draw_drop_notice(game, 204, f'채굴완료시 {planet.rare_chance:.0%} 확률로',
+                             planet.rare_resource, GOLD)
+            chance = planet.rare_chance * MINION_RARE_CHANCE_SCALE
+            draw_drop_notice(game, 179, f'미니언 파견시 {chance:.2%}',
+                             planet.rare_resource, MUTED)
         if expedition.flying:
             game.text(140, 207, f'{expedition.flight_destination.name} 이동 중', 22, CYAN)
             game.text(410, 207, f'{expedition.flight_remaining:.1f}초', 26, GOLD)
