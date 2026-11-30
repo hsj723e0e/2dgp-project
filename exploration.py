@@ -2,9 +2,10 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from math import hypot
+from math import atan2, hypot, pi
 
 from player import Rect
+from biomes import BIOMES, LAYOUTS, mining_factor, step_enemies, enemy_positions
 
 
 @dataclass(frozen=True)
@@ -19,22 +20,22 @@ class Planet:
 
 
 PLANETS = (
-    Planet('mercury', '수성', ('mat_01', 'mat_03'), 4, 1),
-    Planet('venus', '금성', ('mat_01', 'mat_03'), 5, 2),
+    Planet('mercury', '수성', ('mat_01', 'mat_03'), 4, 2),
+    Planet('venus', '금성', ('mat_01', 'mat_03'), 5, 1),
     Planet('earth', '지구', ('mat_03',), 3, 0),
     Planet('mars', '화성', ('mat_01', 'mat_03'), 5, 1),
     Planet('jupiter', '목성', ('mat_02', 'mat_01'), 7, 3),
-    Planet('saturn', '토성', ('mat_02', 'mat_01'), 8, 3),
-    Planet('uranus', '천왕성', ('mat_02', 'mat_03'), 9, 4, 'item_chip', 0.25),
-    Planet('neptune', '해왕성', ('mat_02', 'mat_01'), 10, 4, 'item_chip', 0.35),
-    Planet('sun', '태양', ('mat_02', 'mat_03'), 12, 5, 'item_core', 0.20),
+    Planet('saturn', '토성', ('mat_02', 'mat_01'), 8, 4),
+    Planet('uranus', '천왕성', ('mat_02', 'mat_03'), 9, 5, 'item_chip', 0.25),
+    Planet('neptune', '해왕성', ('mat_02', 'mat_01'), 10, 6, 'item_chip', 0.35),
+    Planet('sun', '태양', ('mat_02', 'mat_03'), 12, 7, 'item_core', 0.20),
 )
-SURFACE_ROOM = Rect(55, 90, 1225, 635)
-SHIP_OBSTACLE = Rect(80, 350, 220, 425)
 RARE_DROP_COOLDOWNS = {'item_chip': 75, 'item_core': 150}
 MINION_RARE_CHANCE_SCALE = 0.35
 RESOURCE_REFRESH_SECONDS = 30
 
+SURFACE_ROOM = Rect(55, 90, 1225, 635)
+SHIP_OBSTACLE = Rect(80, 350, 220, 425)
 LANDING_POINT = (285, 320)
 GEAR_CATEGORIES = ('drill', 'suit', 'oxygen')
 NODE_POSITIONS = ((500, 420), (700, 510), (920, 410), (1090, 525),
@@ -60,6 +61,13 @@ class Deposit:
     progress: float = 0.0
     strain: float = 0.0
     explosion_at: float | None = None
+    heat: float = 0.0
+    shell: float = 0.0
+    weak_side: int = 1
+
+    @property
+    def sprite_stage(self):
+        return 0 if self.remaining >= 4 else 1 if self.remaining >= 2 else 2
 
 
 @dataclass
@@ -69,6 +77,31 @@ class Alien:
     health: float = 60
     alert_until: float = 0
     attack_at: float = 0
+    moving: bool = False
+    walk_time: float = 0
+    facing_left: bool = True
+    attack_started_at: float | None = None
+    attack_target: tuple = (0, 0)
+    hit_applied: bool = False
+    species: str = "earth"
+    max_health: float = 60
+    windup: float = .34
+    attack_duration: float = .65
+
+    def animation_frame(self, now):
+        if self.attack_started_at is not None:
+            return 4 + min(3, int(max(0, now - self.attack_started_at) / self.attack_duration * 4))
+        return int(self.walk_time * 9) % 4 if self.moving else 0
+
+
+@dataclass(frozen=True)
+class SurfaceEffect:
+    name: str
+    x: float
+    y: float
+    started_at: float
+    duration: float
+    flip: bool = False
 
 
 class Expedition:
@@ -92,13 +125,20 @@ class Expedition:
         self.resource_refresh_at = {}
         self.planet_surface_times = {}
         self.aliens = []
+        self.missiles = []
+        self.strikes = []
+        self.combat_visuals = []
         self.earned = Counter()
         self.notice = ''
         self.notice_until = 0.0
         self.surface_time = 0.0
         self.attack_ready_at = 0.0
+        self.attack_started_at = None
+        self.attack_angle = 0.0
+        self.attack_target = None
+        self.attack_hit = False
         self.mining_node = None
-        self.blasts = []
+        self.effects = []
 
     @property
     def flying(self):
@@ -160,19 +200,20 @@ class Expedition:
         return True, ''
 
     def update_flight(self):
-        self.update_resources()
         if self.state.session_over:
             return
+        self.update_resources()
         if self.flying and self.state.clock() >= self.arrival_at:
             self.planet = self.flight_destination
-            self.ensure_resources(self.planet)
             self.arrival_at = None
+            self.ensure_resources(self.planet)
             self.announce(f'{self.planet.name}에 도착했습니다. 우주선 밖으로 나갈 수 있습니다.')
 
     def make_resources(self, planet):
         return [Deposit(x, y, planet.resources[index % len(planet.resources)],
-                              8 + planet.danger, unstable=index % 3 == 1)
-                      for index, (x, y) in enumerate(NODE_POSITIONS)]
+                        5, unstable=index % 3 == 1,
+                        shell=1.5 if planet.image=='uranus' else 0, weak_side=1 if index%2 else -1)
+                for index, (x, y) in enumerate(LAYOUTS[planet.image])]
 
     def ensure_resources(self, planet):
         if planet not in self.planet_resources:
@@ -217,13 +258,27 @@ class Expedition:
         self.outside = True
         self.surface_time = self.planet_surface_times.get(self.planet, 0.0)
         self.attack_ready_at = 0.0
+        self.attack_started_at = None
+        self.attack_angle = 0.0
+        self.attack_target = None
+        self.attack_hit = False
         self.mining_node = None
         self.earned.clear()
-        self.blasts.clear()
+        self.effects.clear()
         self.ensure_resources(self.planet)
         self.update_resources()
         self.nodes = self.planet_resources[self.planet]
-        self.aliens = [Alien(1080, 340), Alien(760, 580)]
+        profile = BIOMES[self.planet.image]
+        self.aliens = [Alien(x, y,
+                             health=60+profile.tier*40, max_health=60+profile.tier*40,
+                             species=self.planet.image,
+                             windup=.34 if profile.tier==0 else .6+profile.tier*.04,
+                             attack_duration=.65 if profile.tier==0 else 1.35)
+                       for x,y in enemy_positions(self.planet.image)]
+        self.missiles.clear()
+        self.strikes.clear()
+        self.combat_visuals.clear()
+        self.announce(profile.hint)
         player.x, player.y = LANDING_POINT
         return True, ''
 
@@ -244,9 +299,11 @@ class Expedition:
             for image, quantity in self.earned.items():
                 inventory = self.state.resource_inventory(image)
                 inventory[image] -= min(inventory[image], quantity)
-        self.outside = False
         self.planet_surface_times[self.planet] = self.surface_time
+        self.outside = False
         self.mining_node = None
+        self.attack_started_at = None
+        self.attack_target = None
         self.earned.clear()
         player.x, player.y = 640, 130
         self.announce('구조되었습니다. 이번 탐사에서 채집한 자원을 잃었습니다.' if rescued
@@ -260,29 +317,67 @@ class Expedition:
         node = min(active, key=lambda node: hypot(player.x - node.x, player.y - node.y))
         return node if hypot(player.x - node.x, player.y - node.y) <= 90 else None
 
+    def gas_cycle(self, index):
+        return (self.surface_time + index * 3) % 11
+
+    def gas_effect_time(self, index):
+        phase = self.gas_cycle(index)
+        if phase < 6:
+            return None
+        if phase < 8:
+            return (phase - 6) / 2 * 1.15
+        if phase < 9.5:
+            return 1.15 + (phase - 8) / 1.5 * 1.45
+        return 2.6 + (phase - 9.5) / 1.5 * 2.4
+
     def gas_phase(self, index):
-        phase = (self.surface_time + index * 3) % 11
+        phase = self.gas_cycle(index)
         return 'warning' if 6 <= phase < 8 else 'active' if 8 <= phase < 9.5 else 'idle'
 
     def hurt(self, amount):
         self.health = max(0.0, self.health - amount * self.armor)
 
+    @property
+    def attacking(self):
+        return self.attack_started_at is not None and self.surface_time < self.attack_started_at + 0.4
+
     def attack(self, player):
         if not self.outside or self.state.session_over or self.surface_time < self.attack_ready_at:
             return False
         self.attack_ready_at = self.surface_time + 0.4
+        self.attack_started_at = self.surface_time
+        self.attack_hit = False
+        self.mining_node = None
         targets = [alien for alien in self.aliens if alien.health > 0
                    and hypot(alien.x - player.x, alien.y - player.y) <= 115]
-        if targets:
-            alien = min(targets, key=lambda alien: hypot(alien.x - player.x, alien.y - player.y))
-            alien.health -= 25 * self.drill_power
-            alien.alert_until = self.surface_time + 8
+        self.attack_target = min(targets, key=lambda alien: hypot(alien.x-player.x, alien.y-player.y)) if targets else None
+        if self.attack_target is not None:
+            self.attack_angle = atan2(self.attack_target.y-player.y, self.attack_target.x-player.x)
+            player.facing = ('right' if self.attack_target.x >= player.x else 'left')
+        else:
+            self.attack_angle = {'right': 0, 'left': pi, 'up': pi/2, 'down': -pi/2}[player.facing]
         return True
 
+    def update_player_attack(self, player):
+        if self.attack_started_at is None:
+            return
+        age = self.surface_time - self.attack_started_at
+        if age >= 0.16 and not self.attack_hit:
+            self.attack_hit = True
+            alien = self.attack_target
+            if alien is not None and alien.health > 0 and hypot(alien.x-player.x, alien.y-player.y) <= 115:
+                alien.health -= 25 * self.drill_power
+                alien.alert_until = self.surface_time + 8
+                self.effects.append(SurfaceEffect('hit-spark', alien.x-20, alien.y+24,
+                                                  self.surface_time, 0.55))
+        if age >= 0.4:
+            self.attack_started_at = None
+            self.attack_target = None
+
     def update_surface(self, player, dt, mining=False):
-        self.update_resources()
         if not self.outside or self.state.session_over or dt <= 0:
             return
+        self.update_resources()
         # Substeps keep damage, mining and timed warnings consistent across frame rates.
         remaining = dt
         while remaining > 0 and self.outside:
@@ -290,13 +385,42 @@ class Expedition:
             self._surface_step(player, step, mining)
             remaining -= step
 
+    @property
+    def mining_seconds(self):
+        return 1.6*BIOMES[self.planet.image].hardness
+
+    def harvest_node(self, node):
+        if node.remaining<=0 or not self.state.receive_resource(node.resource, 1):
+            return False
+        self.earned[node.resource] += 1
+        node.remaining -= 1
+        node.progress = max(0,node.progress-self.mining_seconds)
+        self.effects.append(SurfaceEffect('dirt-explosion', node.x, node.y+8, self.surface_time,1.25))
+        if node.remaining==0:
+            rare=self.state.try_rare_drop(self.planet)
+            if rare is not None:
+                self.earned[rare]+=1
+                self.announce('희귀 재료 발견 · '+('정밀제어칩' if rare=='item_chip' else '고출력 코어')+' +1!')
+        return True
+
     def _surface_step(self, player, dt, mining):
         self.surface_time += dt
-        self.blasts = [blast for blast in self.blasts if blast[2] > self.surface_time]
+        self.effects = [effect for effect in self.effects
+                        if self.surface_time < effect.started_at + effect.duration]
+        self.update_player_attack(player)
         self.oxygen = max(0.0, self.oxygen - dt * (1 + self.planet.danger * 0.16))
         if self.oxygen <= 0:
             self.health = max(0.0, self.health - 9 * dt)
-        self.mining_node = self.nearest_node(player) if mining else None
+        previous_node = self.mining_node
+        self.mining_node = self.nearest_node(player) if mining and not self.attacking else None
+        if (BIOMES[self.planet.image].mode=='pressure' and not mining and not self.attacking
+                and previous_node is not None and previous_node.progress>=self.mining_seconds
+                and hypot(player.x-previous_node.x,player.y-previous_node.y)<=90):
+            self.harvest_node(previous_node)
+        for deposit in self.nodes:
+            if deposit is not self.mining_node:
+                deposit.heat=max(0,deposit.heat-dt*2)
+                if deposit.explosion_at is None: deposit.strain=max(0,deposit.strain-dt*2)
         if self.mining_node is not None:
             node = self.mining_node
             inventory = self.state.resource_inventory(node.resource)
@@ -304,25 +428,21 @@ class Expedition:
                 self.mining_node = None
                 self.announce('가방이 가득 찼습니다. 우주선으로 귀환해 보관하세요.')
             else:
-                node.progress += dt * self.drill_power
+                node.progress += dt * self.drill_power * mining_factor(self,node,player,dt)
                 if node.unstable and node.explosion_at is None:
                     node.strain += dt
-                    if node.strain >= 2:
+                    if node.strain >= 2*BIOMES[self.planet.image].hardness:
                         node.explosion_at = self.surface_time + 1.5
-                if node.progress >= 1.6:
-                    if self.state.receive_resource(node.resource, 1):
-                        self.earned[node.resource] += 1
-                        node.remaining -= 1
-                        node.progress -= 1.6
-                        if node.remaining == 0:
-                            rare = self.state.try_rare_drop(self.planet)
-                            if rare is not None:
-                                self.earned[rare] += 1
-                                label = '정밀제어칩' if rare == 'item_chip' else '고출력 코어'
-                                self.announce(f'희귀 재료 발견 · {label} +1!')
+                if BIOMES[self.planet.image].mode=='pressure':
+                    node.progress=min(self.mining_seconds,node.progress)
+                elif node.progress>=self.mining_seconds:
+                    self.harvest_node(node)
         for node in self.nodes:
             if node.explosion_at is not None and self.surface_time >= node.explosion_at:
-                self.blasts.append((node.x, node.y, self.surface_time + 0.6))
+                self.effects.append(SurfaceEffect('small-explosion', node.x, node.y,
+                                                  self.surface_time, 5.45))
+                if self.mining_node is node:
+                    self.mining_node = None
                 if hypot(player.x - node.x, player.y - node.y) <= 115:
                     self.hurt(38 + self.planet.danger * 3)
                 node.remaining = 0
@@ -330,18 +450,42 @@ class Expedition:
         for index, (x, y) in enumerate(GAS_POSITIONS):
             if self.gas_phase(index) == 'active' and hypot(player.x - x, player.y - y) < 72:
                 self.hurt((14 + self.planet.danger * 2) * dt)
+        step_enemies(self,player,dt)
         for alien in self.aliens:
+            if alien.species != 'earth':
+                continue
+            alien.moving = False
             if alien.health <= 0:
                 continue
             distance = hypot(alien.x - player.x, alien.y - player.y)
             if self.mining_node is not None and distance < 650:
                 alien.alert_until = self.surface_time + 8
-            if alien.alert_until > self.surface_time and distance > 30:
-                speed = (42 + self.planet.danger * 6) * dt
-                alien.x += (player.x - alien.x) / distance * min(speed, distance - 30)
-                alien.y += (player.y - alien.y) / distance * min(speed, distance - 30)
-            if distance <= 45 and self.surface_time >= alien.attack_at:
-                self.hurt(10 + self.planet.danger * 2)
-                alien.attack_at = self.surface_time + 1
+            if alien.attack_started_at is not None:
+                age = self.surface_time - alien.attack_started_at
+                if age >= 0.34 and not alien.hit_applied:
+                    alien.hit_applied = True
+                    target_x, target_y = alien.attack_target
+                    effect_x = target_x + (45 if alien.facing_left else -45)
+                    self.effects.append(SurfaceEffect('claw-swipe', effect_x, target_y + 30,
+                                                      self.surface_time, 0.9, alien.facing_left))
+                    if hypot(player.x - target_x, player.y - target_y) <= 45 and distance <= 85:
+                        self.hurt(10 + self.planet.danger * 2)
+                if age >= 0.65:
+                    alien.attack_started_at = None
+                continue
+            alien.facing_left = player.x < alien.x
+            if alien.alert_until > self.surface_time and distance > 43:
+                travel = min((42 + self.planet.danger * 6) * dt, distance - 43)
+                alien.x += (player.x - alien.x) / distance * travel
+                alien.y += (player.y - alien.y) / distance * travel
+                alien.moving = travel > 0
+                alien.walk_time += dt
+                distance = hypot(alien.x - player.x, alien.y - player.y)
+            if distance <= 55 and self.surface_time >= alien.attack_at:
+                alien.attack_started_at = self.surface_time
+                alien.attack_target = (player.x, player.y)
+                alien.hit_applied = False
+                alien.attack_at = self.surface_time + 1.1
+                alien.moving = False
         if self.health <= 0:
             self.return_to_ship(player, rescued=True)

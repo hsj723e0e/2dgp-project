@@ -9,6 +9,7 @@ from time import perf_counter
 from pico2d import pico2d as p2
 import sdl2
 from number_sprites import NumberSprites, is_asset_number
+from surface_assets import SpriteAtlas
 
 from minion_panel import MinionPanel
 from minion_view import MinionView
@@ -67,6 +68,12 @@ class Game:
                                    for planet in PLANETS}
         self.exploration_images.update({name: p2.load_image(str(ASSETS / f"explore_{name}.png"))
                                         for name in ("ship", "deposit", "alien")})
+        self.ore_sprites = SpriteAtlas(ASSETS / 'explore_ore_stages')
+        self.alien_sprites = SpriteAtlas(ASSETS / 'explore_alien_actions')
+        self.monster_sprites = {name: SpriteAtlas(ASSETS / ('monsters_'+name)) for name in ('inner','middle','outer')}
+        self.cracked_ores = SpriteAtlas(ASSETS / 'explore_ore_cracked')
+        self.surface_effects = {name: SpriteAtlas(ASSETS / 'pixelfx' / name)
+                                for name in ('geyser', 'poison-cloud', 'claw-swipe', 'hit-spark', 'dirt-explosion', 'small-explosion', 'charge-up', 'ice-crystal')}
         self.mining_meters = {kind: p2.load_image(str(ASSETS / f"ui_mining_{kind}.png"))
                               for kind in ("health", "oxygen")}
         self.drill_sound = p2.load_wav(str(ASSETS / "explore_drill.wav")) if p2.audio_on else None

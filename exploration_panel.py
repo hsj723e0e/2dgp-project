@@ -9,6 +9,8 @@ from pico2d import pico2d as p2
 
 from exploration import GAS_POSITIONS, GEAR_CATEGORIES, PLANETS, MINION_RARE_CHANCE_SCALE
 from inventory_panel import ITEM_NAMES
+from surface_assets import ORE_ROWS
+from biomes import BIOMES
 from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
 
@@ -167,75 +169,164 @@ class SurfaceView:
         if kind == 'ship':
             game.exploration_images['ship'].draw(160, 415, 250, 250)
         elif kind == 'node':
-            game.exploration_images['deposit'].draw(item.x, item.y+25, 84, 84)
-            draw_item_icon(game, item.resource, item.x+26, item.y+65, 30, 30)
+            frame = ORE_ROWS[item.resource] * 3 + item.sprite_stage
+            shake = sin(expedition.surface_time * 55) * 1.4 if expedition.mining_node is item else 0
+            sprites = game.cracked_ores if item.unstable else game.ore_sprites
+            sprites.draw_frame(frame, item.x + shake, item.y - 12, 0.42)
+            mode = BIOMES[expedition.planet.image].mode
+            if mode == 'weak':
+                game.text(item.x+item.weak_side*54-6,item.y+35,'◀' if item.weak_side<0 else '▶',18,CYAN)
+            elif mode=='ice' and item.shell>0:
+                game.surface_effects['ice-crystal'].draw(expedition.surface_time%1.8,item.x,item.y,.7,loop=True)
+            elif mode in ('electric','shield'):
+                blocked=(expedition.surface_time%5<1.5) if mode=='electric' else (expedition.surface_time%6<2.5)
+                if blocked: game.surface_effects['charge-up'].draw(.3+expedition.surface_time%1.2,item.x,item.y,.8,loop=True)
+            if item.heat>0 and mode in ('heat','solar','acid'):
+                fill_rect(item.x-26,item.y-28,52*min(1,item.heat/3),4,RED)
+            draw_item_icon(game, item.resource, item.x + 38, item.y + 83, 27, 27)
+            fill_rect(item.x - 22, item.y + 77, 43, 23, INK, 220)
+            game.text(item.x - 16, item.y + 89, f'{item.remaining}/5', 15, CYAN)
             if item.unstable:
-                length = item.strain * 13
+                length = 12 + item.strain * 4
                 sdl2.SDL_SetRenderDrawColor(p2.renderer, *(RED if item.explosion_at else GOLD), 255)
                 for direction in (-2.3, -0.5, 1.3):
                     sdl2.SDL_RenderDrawLine(p2.renderer, int(item.x), int(720-item.y-25),
                                           int(item.x+cos(direction)*length),
                                           int(720-item.y-25-sin(direction)*length))
-                ring(item.x, item.y, 43, RED if item.explosion_at else GOLD)
                 if item.explosion_at:
-                    fill_rect(item.x-44, item.y+77, 88, 24, INK, 220)
-                    game.text(item.x-38, item.y+89, '폭발 임박!', 15, RED)
+                    warning = RED if int(expedition.surface_time * 8) % 2 else GOLD
+                    lift = 3 * abs(sin(expedition.surface_time * 10))
+                    fill_rect(item.x-15, item.y+104+lift, 30, 39, warning)
+                    fill_rect(item.x-12, item.y+107+lift, 24, 33, INK)
+                    game.text(item.x-6, item.y+124+lift, '!', 30, warning)
         elif kind == 'alien':
-            game.exploration_images['alien'].draw(item.x, item.y+17, 68, 68)
-            fill_rect(item.x-23, item.y+51, 46, 4, INK)
-            fill_rect(item.x-23, item.y+51, 46*max(0,item.health)/60, 4, RED)
+            profile = BIOMES[item.species]
+            sprites = game.monster_sprites[profile.atlas]
+            frame = profile.offset+item.animation_frame(expedition.surface_time)
+            bob = sin(expedition.surface_time*4)*4 if profile.attack in ('lightning','spin','homing','nova') else 0
+            sprites.draw_frame(frame,item.x,item.y+bob,100/sprites.frames[frame]['frame']['w'],flip=not item.facing_left)
+            bar_y = item.y+(104 if item.species=='sun' else 84)
+            fill_rect(item.x-23,bar_y,46,4,INK)
+            fill_rect(item.x-23,bar_y,46*max(0,item.health)/item.max_health,4,RED)
         else:
             game.draw_shadow()
-            game.player.draw(game.explorer_sheet)
-            if expedition.mining_node is not None:
-                node = expedition.mining_node
-                angle = atan2(node.y+20-game.player.y, node.x-game.player.x)
-                x = game.player.x+cos(angle)*30
-                y = game.player.y+32+sin(angle)*15
-                drill = expedition.active_loadout['drill'].image
-                game.icons[drill].composite_draw(angle+tau/2, '', x, y, 54, 54)
-                for offset in range(3):
-                    flicker = int(7*sin(expedition.surface_time*35+offset*2))
-                    fill_rect(x+cos(angle)*24+flicker, y+sin(angle)*24+offset*5, 4, 4, GOLD)
-            if expedition.surface_time < expedition.attack_ready_at-0.2:
-                ring(game.player.x, game.player.y+15, 53, GOLD)
+            if expedition.attacking:
+                self.draw_attacking_player()
+            elif expedition.mining_node is not None:
+                self.draw_mining_player()
+            else:
+                game.player.draw(game.explorer_sheet)
+
+    def draw_attacking_player(self):
+        game = self.game
+        expedition = game.expedition
+        player = game.player
+        progress = max(0, min(1, (expedition.surface_time-expedition.attack_started_at)/0.4))
+        if progress < 0.25:
+            swing = -0.6 - progress * 2
+        elif progress < 0.65:
+            strike = (progress-0.25)/0.4
+            swing = -1.1 + 2.2 * (1-(1-strike)**3)
+        else:
+            swing = 1.1 * (1-(progress-0.65)/0.35)
+        angle = expedition.attack_angle
+        facing = ('right' if cos(angle) >= 0 else 'left') if abs(cos(angle)) >= abs(sin(angle)) else ('up' if sin(angle) > 0 else 'down')
+        row = player.ANIMATION_ROWS[facing]
+        frame = 0 if progress < 0.25 or progress > 0.85 else 2
+        lunge = sin(progress * tau/2) * 6
+        game.explorer_sheet.clip_composite_draw(
+            frame*64, game.explorer_sheet.h-(row+1)*96, 64, 96,
+            -swing*0.07, '', player.x+cos(angle)*lunge,
+            player.y+41+sin(angle)*lunge, 64, 96)
+        drill_angle = angle+swing
+        x = player.x+cos(drill_angle)*32
+        y = player.y+32+sin(drill_angle)*24
+        drill = expedition.active_loadout['drill'].image
+        game.icons[drill].composite_draw(drill_angle+tau/2, '', x, y, 66, 50)
+        fill_rect(x-cos(drill_angle)*3-3, y-sin(drill_angle)*3-3,
+                  6, 6, (189, 195, 188))
+
+    def draw_mining_player(self):
+        game = self.game
+        expedition = game.expedition
+        player = game.player
+        node = expedition.mining_node
+        angle = atan2(node.y + 16 - (player.y + 32), node.x - player.x)
+        if abs(cos(angle)) > abs(sin(angle)):
+            facing = 'right' if cos(angle) > 0 else 'left'
+        else:
+            facing = 'up' if sin(angle) > 0 else 'down'
+        row = player.ANIMATION_ROWS[facing]
+        frame = player.WALK_FRAMES[int(expedition.surface_time * 12) % 4]
+        vibration = sin(expedition.surface_time * 65)
+        bob = sin(expedition.surface_time * 24) * 1.4
+        game.explorer_sheet.clip_composite_draw(
+            frame * 64, game.explorer_sheet.h - (row + 1) * 96, 64, 96,
+            cos(angle) * 0.035, '', player.x + cos(angle) * 2,
+            player.y + 41 + bob, 64, 96)
+        drill = expedition.active_loadout['drill'].image
+        x = player.x + cos(angle) * (29 + vibration)
+        y = player.y + 32 + sin(angle) * 20 + bob
+        game.icons[drill].composite_draw(angle + tau / 2, '', x, y, 58, 46)
+        game.surface_effects['hit-spark'].draw(expedition.surface_time % 0.5,
+                                               x + cos(angle) * 25,
+                                               y + sin(angle) * 25, 0.48)
+
+    def draw_gas(self, foreground=False):
+        expedition = self.game.expedition
+        for index, (x, y) in enumerate(GAS_POSITIONS):
+            age = expedition.gas_effect_time(index)
+            if age is None:
+                continue
+            if not foreground:
+                self.game.surface_effects['geyser'].draw(age, x, y, 0.95)
+            elif expedition.gas_phase(index) == 'active':
+                self.game.surface_effects['poison-cloud'].draw(age - 1.15, x, y, 0.62)
 
     def draw(self):
         game = self.game
         expedition = game.expedition
         game.exploration_images[expedition.planet.image].draw(640, 360, 1280, 720)
-        for index, (x, y) in enumerate(GAS_POSITIONS):
-            phase = expedition.gas_phase(index)
-            ring(x, y, 16 if phase == 'idle' else 72, (69, 72, 79) if phase == 'idle' else GOLD if phase == 'warning' else RED)
-            if phase == 'warning':
-                ring(x, y, 70, GOLD)
-                fill_rect(x-44, y-12, 88, 25, INK, 220)
-                game.text(x-32, y+1, '가스 전조', 15, GOLD)
-            elif phase == 'active':
-                for offset in range(-2, 3):
-                    fill_rect(x+offset*18-7, y-12, 14, 45+int(12*sin(expedition.surface_time*12+offset)), (133, 218, 102), 180)
+        self.draw_gas()
         props = [(350, 'ship', None), (game.player.y, 'player', None)]
         props += [(node.y, 'node', node) for node in expedition.nodes if node.remaining > 0]
         props += [(alien.y, 'alien', alien) for alien in expedition.aliens if alien.health > 0]
         for _, kind, item in sorted(props, key=lambda row: row[0], reverse=True):
             self.draw_prop(kind, item)
-        for x, y, _ in expedition.blasts:
-            ring(x, y, 115, RED)
-            ring(x, y, 80, GOLD)
+        self.draw_gas(foreground=True)
+        for shot in expedition.missiles:
+            ring(shot.x, shot.y, 13, CYAN if shot.kind == 'homing' else GOLD)
+        for strike in expedition.strikes:
+            if not strike.hit:
+                ring(strike.x, strike.y, strike.radius, GOLD)
+        for effect in expedition.effects:
+            scale = {'dirt-explosion': 0.7, 'small-explosion': 1.25}.get(effect.name, 0.85)
+            game.surface_effects[effect.name].draw(expedition.surface_time - effect.started_at,
+                                                   effect.x, effect.y, scale, effect.flip)
         node = expedition.nearest_node(game.player)
         if node:
             fill_rect(node.x-50, node.y-33, 100, 6, INK)
-            fill_rect(node.x-50, node.y-33, 100*min(1,node.progress/1.6), 6, CYAN)
+            progress = 1-node.shell/1.5 if node.shell>0 else node.progress/expedition.mining_seconds
+            fill_rect(node.x-50, node.y-33, 100*min(1,progress), 6, CYAN)
             if not expedition.near_ship(game.player):
-                game.text(node.x-38, node.y-49, 'E 길게 채집', 15, GOLD)
+                mode = BIOMES[expedition.planet.image].mode
+                hint = 'E 길게 채집'
+                if mode=='pressure' and node.progress>=expedition.mining_seconds: hint='E 놓아 획득'
+                elif mode in ('heat','solar') and node.heat>=(3 if mode=='heat' else 2.2): hint='과열 · E 놓아 냉각'
+                elif mode=='ice' and node.shell>0: hint='얼음 껍질 파괴 중'
+                elif mode=='electric' and expedition.surface_time%5<1.5: hint='방전 중 · 대기'
+                elif mode=='shield' and expedition.surface_time%6<2.5: hint='보호막 닫힘 · 대기'
+                game.text(node.x-55, node.y-49, hint, 15, GOLD)
         game.text(115, 282, 'E  우주선 귀환', 18, CYAN if expedition.near_ship(game.player) else MUTED)
         self.draw_meters()
         game.text(555, 681, expedition.planet.name+' 탐사', 26)
+        fill_rect(460,632,570,26,INK,220)
+        game.text(470, 645, BIOMES[expedition.planet.image].hint, 15, GOLD)
         game.draw_button(OUTSIDE_BAG, '인벤토리 · I')
         self.draw_minimap()
         fill_rect(0, 0, 1280, 65, INK, 240)
         game.text(24, 24, 'WASD 이동   E 길게 채집   SPACE / 좌클릭 전투   I 가방', 15, MUTED)
-        for index, image in enumerate(expedition.planet.resources):
+        for index, image in enumerate(expedition.planet.resources + ((expedition.planet.rare_resource,) if expedition.planet.rare_resource else ())):
             x = 650+index*125
             draw_item_icon(game, image, x, 32, 42, 42)
             game.text(x+29, 32, str(game.state.resource_inventory(image)[image]), 26, CYAN)
@@ -276,6 +367,9 @@ class SurfaceView:
     def draw_notice(self):
         game = self.game
         expedition = game.expedition
+        if not expedition.outside and (expedition.flying or (
+                expedition.planet and expedition.notice.startswith(expedition.planet.name+'에 도착'))):
+            return
         if expedition.flying:
             message = f'{expedition.flight_destination.name} 이동 중 · {expedition.flight_remaining:.1f}초'
         elif expedition.state.clock() < expedition.notice_until:

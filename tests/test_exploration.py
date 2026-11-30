@@ -48,7 +48,7 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_flight()
         self.assertTrue(self.expedition.leave_ship(self.player)[0])
         self.assertIsNot(self.expedition.nodes, original)
-        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.assertTrue(all(node.remaining == 5 for node in self.expedition.nodes))
         self.assertEqual(self.expedition.resource_refresh_at[self.expedition.planet], deadline+30)
 
     def test_resources_refresh_outside_and_delayed_updates_keep_the_interval(self):
@@ -57,7 +57,7 @@ class ExplorationTests(unittest.TestCase):
         deadline = self.expedition.resource_refresh_at[self.expedition.planet]
         self.now = deadline+65
         self.expedition.update_surface(self.player, .01)
-        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.assertTrue(all(node.remaining == 5 for node in self.expedition.nodes))
         self.assertEqual(self.expedition.resource_refresh_at[self.expedition.planet], deadline+90)
 
     def test_visiting_another_planet_does_not_refill_previous_planet_early(self):
@@ -66,7 +66,7 @@ class ExplorationTests(unittest.TestCase):
         original[0].remaining = 0
         self.expedition.return_to_ship(self.player)
         self.land(2)
-        self.assertTrue(all(node.remaining == 8 for node in self.expedition.nodes))
+        self.assertTrue(all(node.remaining == 5 for node in self.expedition.nodes))
         self.expedition.return_to_ship(self.player)
         self.land(0)
         self.assertIs(self.expedition.nodes, original)
@@ -169,20 +169,27 @@ class ExplorationTests(unittest.TestCase):
         self.player.x, self.player.y = node.x, node.y-65
         self.expedition.update_surface(self.player, 1.7, mining=True)
         self.assertEqual(self.state.materials['mat_03'],1)
-        self.assertEqual(node.remaining,7)
+        self.assertEqual(node.remaining,4)
         self.assertFalse(self.expedition.return_to_ship(self.player))
         self.player.x,self.player.y=285,320
         self.assertTrue(self.expedition.return_to_ship(self.player))
         self.assertEqual(self.state.materials['mat_03'],1)
 
     def test_reward_resources_enter_same_bag_stacks(self):
+        self.state.rng.random = lambda: 0
         for index, image in ((6,'item_chip'),(8,'item_core')):
             self.land(index)
             node=self.expedition.nodes[0]
+            self.expedition.aliens.clear()
             self.player.x,self.player.y=node.x,node.y-65
-            node.remaining = 1
-            self.state.rng.random = lambda: 0
-            self.expedition.update_surface(self.player,1.7,mining=True)
+            self.expedition.oxygen = 10000
+            for _ in range(1000):
+                if self.expedition.planet.image == 'sun' and node.heat >= 2.1:
+                    self.expedition.update_surface(self.player,1.1,mining=False)
+                self.expedition.update_surface(self.player,.05,mining=True)
+                if node.remaining == 0: break
+                if self.expedition.health < 50: self.expedition.health = 100
+            self.assertEqual(node.remaining,0)
             self.assertEqual(self.state.rewards[image],1)
             self.player.x,self.player.y=285,320
             self.expedition.return_to_ship(self.player)
@@ -193,7 +200,7 @@ class ExplorationTests(unittest.TestCase):
         node=self.expedition.nodes[0]
         self.player.x,self.player.y=node.x,node.y-65
         self.expedition.update_surface(self.player,2,mining=True)
-        self.assertEqual(node.remaining,8)
+        self.assertEqual(node.remaining,5)
         self.assertEqual(self.state.materials['mat_03'],0)
 
     def test_full_bag_allows_existing_resource_stack(self):
@@ -274,7 +281,7 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_surface(self.player,0.5,mining=True)
         self.assertLess(alien.x,self.player.x+150)
         alien.x=self.player.x+35
-        self.expedition.update_surface(self.player,0.1)
+        self.expedition.update_surface(self.player,0.4)
         self.assertLess(self.expedition.health,100)
         self.assertTrue(self.expedition.attack(self.player))
         self.assertFalse(self.expedition.attack(self.player))

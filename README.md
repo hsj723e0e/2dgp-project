@@ -357,6 +357,7 @@ Use case: stylized-concept. Production-ready equipment inventory sprite for a pi
 | 해왕성 | 고급 복합소재·재활용 부품 / 칩 추가 발견 | 10초 |
 | 태양 | 고급 복합소재·전자회로 / 코어 추가 발견 | 12초 |
 
+일반 광맥은 자원 5개를 담고 있습니다. 위험 광맥은 채굴 도중 폭발해 남은 자원이 사라질 수 있습니다.
 광맥을 전부 캐면 천왕성에서 25%, 해왕성에서 35%로 정밀제어칩 1개,
 태양에서 20%로 고출력 코어 1개를 추가로 발견할 수 있습니다.
 발견에 성공하면 같은 재료는 칩 75초·코어 150초 후 다시 발견할 수 있습니다.
@@ -388,15 +389,15 @@ Use case: stylized-concept. Production-ready equipment inventory sprite for a pi
 
 장비 등급 값은 초급 1, 중급 2, 고급 3, 개인 최상급 4입니다.
 채집 속도 배율은 `1 + (드릴 등급 - 1) × 0.55 + 강화 단계 × 0.04`입니다.
-광맥은 기본 1.6초마다 자원 1개를 지급하고, 채집 속도 배율에 따라 빨라집니다.
+광맥은 지구 기준 1.6초에서 태양 6.72초까지 단단해지며, 드릴 배율과 행성 특수 채굴 규칙을 추가 반영합니다.
 우주복의 피해 배율은 `1 / (1 + (등급 - 1) × 0.25 + 강화 단계 × 0.035)`입니다.
 산소 최대량은 `90 + 산소 장치 등급 × 35 + 강화 단계 × 4`입니다.
-행성 위험도는 지구 0, 수성·화성 1, 금성 2, 목성·토성 3, 천왕성·해왕성 4, 태양 5입니다.
+행성 위험도는 지구 0, 금성·화성 1, 수성 2, 목성 3, 토성 4, 천왕성 5, 해왕성 6, 태양 7입니다.
 산소는 초당 `1 + 위험도 × 0.16`씩 감소합니다.
 
-- 외계 생물은 650픽셀 안의 채집 소리에 반응해 8초 동안 추적합니다. 접근하면 공격하며 드릴로 처치할 수 있습니다.
+- 지구 딱정벌레는 650픽셀 안의 채집 소리에 반응하며, 다른 행성 몬스터는 750픽셀 안의 채집 소리에 반응합니다. 공격 방식과 사거리는 종류별로 다릅니다.
 - 가스 분출 지점은 11초 주기이며 분출 전 2초간 노란 전조를 표시합니다. 분출은 1.5초 지속되고 원 밖으로 피할 수 있습니다.
-- 불안정 광맥은 노란 원으로 구분합니다. 누적 채집 2초 후 균열 경고가 뜨고 1.5초 뒤 폭발합니다. 폭발 반경은 115픽셀입니다.
+- 불안정 광맥은 처음부터 깊게 갈라진 전용 이미지로 구분하며 노란 원은 표시하지 않습니다. 누적 채집 시간이 행성 경도의 2배에 도달하면 느낌표 경고가 뜨고 1.5초 뒤 폭발합니다. 무장 전에는 쉬면 누적 부담이 줄어듭니다. 폭발 반경은 115픽셀입니다.
 - 산소가 0이면 초당 체력 9를 잃습니다. 체력이 남아 있을 때 착륙선으로 돌아가 귀환할 수 있습니다.
 
 ### 탐사 에셋 생성 기록
@@ -541,3 +542,37 @@ Use case: stylized-concept. Pixel-art sprite sheet for a sci-fi workshop game's 
 ```text
 Use case: stylized-concept. Create a 2 columns by 2 rows sprite sheet, four equally sized square cells, of the SAME industrial sci-fi sliding airlock door in four sequential animation states. Reference image defines pixel-art style and navy metal/brass/cyan palette only, do not reproduce the room. Row-major: fully closed double sliding door; one third open; two thirds open; fully open with a dark navy-black passage. Each cell has identical outer metal frame, identical dimensions and position, front view with slight top-down view of small floor threshold. Door is tall, sturdy navy metal with brass corner brackets and small cyan side lamps, wide enough for one character. Outer frame and threshold never move, only the two central sliding panels retract left/right. All cells transparent outside the outer frame. Entire frame stays inside each cell with margins. Crisp chunky pixel art, no text, no labels, no arrows, no room, no characters. Exact regular 2 by 2 sheet.
 ```
+
+## 행성별 탐사 규칙과 몬스터
+
+난이도는 실제 천문 거리 계산을 사용하지 않고 지구 → 금성·화성 → 수성 → 목성 → 토성 → 천왕성 → 해왕성 → 태양 순서입니다.
+광맥 8개의 위치가 행성별로 다르며, 몬스터는 광맥·착륙 지점과 겹치지 않는 위치에 분산 생성됩니다.
+장비 등급·개별 강화에 따른 드릴 속도·방어·산소 이점은 유지합니다. 희귀 보상 확률과 행성별 30초 자원 갱신도 유지합니다.
+
+| 행성 | 몬스터 / 수 / 체력 | 공격 | 기준 채굴 시간 | 채굴 규칙 |
+| --- | --- | --- | --- | --- |
+| 지구 | 초원 딱정벌레 / 1마리 / 60 | 근접 물기 | 1.60초 | E를 길게 눌러 채굴 |
+| 금성 | 산성 주머니벌레 / 2마리 / 100 | 독액 투사체 | 2.16초 | 연속 채굴 시 부식 · 쉬면 회복 |
+| 화성 | 붉은 돌진수 / 2마리 / 100 | 목표 지점 돌진 | 2.16초 | 광맥 화살표 방향에서 빠르게 채굴 |
+| 수성 | 열기 도마뱀 / 3마리 / 140 | 방향 고정 화염 부채꼴 | 2.56초 | 과열되기 전에 E를 놓고 냉각 |
+| 목성 | 번개 부유체 / 4마리 / 180 | 예고된 목표 지점 번개 | 3.20초 | 방전이 멎는 동안 채굴 |
+| 토성 | 고리 수호자 / 5마리 / 220 | 주변 회전 공격 | 4.00초 | 보호막이 열릴 때 채굴 |
+| 천왕성 | 빙하 거인 / 6마리 / 260 | 목표 지점 강타 | 4.80초 | 얼음 껍질을 먼저 깨고 채굴 |
+| 해왕성 | 심해 추적자 / 7마리 / 300 | 추적 탄환 | 5.76초 | 압력 막대가 차면 E를 놓아 획득 |
+| 태양 | 태양 정령 / 8마리 / 340 | 주변 대폭발 | 6.72초 | 짧게 채굴하고 냉각을 반복 |
+
+
+기준 시간은 +0 초급 드릴의 순수 진행 시간입니다. 부식·약점·냉각·방전·보호막·얼음 껍질·압력 해제는 별도로 적용됩니다.
+화성은 광맥에 표시된 화살표 쪽에 서면 빠르게 캡니다. 천왕성의 껍질은 광맥마다 최초 한 번 깨며 갱신 시 복구됩니다.
+해왕성은 막대가 가득 찬 뒤 E 채굴을 멈추면 자원 1개를 받으며 계속 누르고만 있어서는 획득하지 않습니다.
+과열·방전·보호막 상태는 가까운 광맥 안내로 표시합니다. 적의 범위 공격은 경고 후 판정하며 같은 공격이 매 프레임 중복 피해를 주지 않습니다.
+독액·추적탄은 비행 시간과 피격을 처리하고, 추적탄은 제한된 선회 속도와 수명을 가집니다.
+상위 행성의 체력·산소 소모와 몬스터 피해도 증가합니다. 이 수치와 행성별 광맥 배치·채굴 규칙은 `biomes.py`에서 관리합니다.
+
+새 에셋은 내장 ImageGen으로 제작했습니다.
+
+- `asset/monsters_inner.png/json`: 지구·금성·화성의 걷기 4프레임 + 공격 4프레임씩.
+- `asset/monsters_middle.png/json`: 수성·목성·토성의 이동·공격 프레임.
+- `asset/monsters_outer.png/json`: 천왕성·해왕성·태양의 이동·공격 프레임.
+- `asset/explore_ore_cracked.png/json`: 원본 광맥 시트를 참조해 편집한 자원 5종 × 고갈 3단계의 폭발 광맥.
+- 최종 생성·편집 프롬프트 전체: `asset/biome_asset_prompts.json`.
