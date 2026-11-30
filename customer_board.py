@@ -214,9 +214,6 @@ class CustomerBoard:
         if self.show_rentals:
             self.draw_rentals()
             return
-        event = state.market_event
-        market_name = event.name if event else "기본 시세"
-        game.text(278, 248, f"현재 시세 · {market_name} ({state.market_remaining:.0f}초)", 15, MUTED)
         order = state.current_order
         if order is None:
             game.text(278, 534, "다음 손님을 기다리고 있습니다.", 18, MUTED)
@@ -278,8 +275,6 @@ class CustomerBoard:
             if reason and not game.feedback:
                 game.text(278, 224, reason, 15, GOLD)
             game.draw_button(DECLINE, "3  거절하기")
-        if state.known_next_event:
-            game.text(278, 125, f"구매한 정보 · 다음은 {state.known_next_event}", 15, CYAN)
         if game.feedback:
             game.text(278, 224, game.feedback, 15, CYAN if game.feedback_success else GOLD)
 

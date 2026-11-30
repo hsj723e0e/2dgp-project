@@ -50,13 +50,13 @@ class CustomerEffectsTests(unittest.TestCase):
 
     def test_sale_effect_stacks_with_tourist_and_expires_at_boundary(self):
         order = Order(91, 'npc_tourist', (('eq_drill_01', 4),))
-        self.now = 0
+        self.now = 60
         self.state.activate_customer_effect('sale_boost', self.now)
         self.assertEqual(self.state.sale_value(order), 320*130//100*120//100)
-        self.now = 59.999
+        self.now = 119.999
         self.assertEqual(self.state.sale_value(order), 499)
-        self.now = 60
-        self.assertEqual(self.state.sale_value(order), 520)
+        self.now = 120
+        self.assertEqual(self.state.sale_value(order), 416)
         self.assertEqual(self.state.customer_effect_remaining('sale_boost'), 0)
 
     def test_broker_can_sell_and_successful_rental_grants_sale_effect_once(self):

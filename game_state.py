@@ -10,7 +10,6 @@ from minions import Minion, MINION_PRICES, GEAR_CATEGORIES
 
 from orders import (
     ADVANCED_EQUIPMENT, CUSTOMER_NAMES, CUSTOMER_WEIGHTS, EARLY_CUSTOMER_WEIGHTS,
-    INFORMATION_PRICE, MARKET_EVENTS, MARKET_INTERVAL,
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
@@ -117,8 +116,6 @@ class GameState:
         self.rng = rng if rng is not None else random.Random()
         self.session_started_at = self.clock()
         self.session_end_at = self.session_started_at + session_duration
-        self.market_tip = None
-        self.market_tip_period = None
         self.rewards = {"item_chip": 0, "item_core": 0, "item_secret": 0}
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
@@ -542,38 +539,9 @@ class GameState:
         self.finish_order()
         return True, "주문을 거절했습니다. 다음 손님을 기다려 주세요."
 
-    @property
-    def market_period(self):
-        return int(max(0, self.effective_time - self.session_started_at) // MARKET_INTERVAL)
-
-    @property
-    def market_event(self):
-        period = self.market_period
-        return MARKET_EVENTS[(period - 1) % len(MARKET_EVENTS)] if period else None
-
-    @property
-    def next_market_event(self):
-        return MARKET_EVENTS[self.market_period % len(MARKET_EVENTS)]
-
-    @property
-    def market_remaining(self):
-        elapsed = max(0, self.effective_time - self.session_started_at)
-        return MARKET_INTERVAL - elapsed % MARKET_INTERVAL
-
-    @property
-    def known_next_event(self):
-        if self.market_tip_period == self.market_period + 1:
-            return self.market_tip
-        return None
-
     def sale_value(self, order):
-        event = self.market_event
-        total = 0
-        for equipment, quantity in order.requirements:
-            price = SALE_PRICES[equipment]
-            if event is not None and equipment in event.equipment:
-                price = price * 125 // 100
-            total += price * quantity
+        total = sum(SALE_PRICES[equipment] * quantity
+                    for equipment, quantity in order.requirements)
         if order.customer == 'npc_tourist':
             total = total * 130 // 100
         if self.effective_time < self.sale_boost_until:
@@ -610,30 +578,6 @@ class GameState:
         self.sold_order_count += 1
         self.finish_order()
         return True, f"판매 완료 · {coins} 코인을 받았습니다."
-
-    def information_status(self, order_id):
-        if self.session_over:
-            return False, "운영 시간이 종료되었습니다."
-        order = self.current_order
-        if order is None or order.identifier != order_id:
-            return False, "이미 처리된 주문입니다."
-        if order.customer != "npc_broker":
-            return False, "정보상에게서 정보를 구매할 수 있습니다."
-        if self.coins < INFORMATION_PRICE:
-            return False, "코인이 부족합니다."
-        return True, ""
-
-    def buy_information(self, order_id):
-        available, reason = self.information_status(order_id)
-        if not available:
-            return False, reason
-        period = self.market_period
-        tip = MARKET_EVENTS[period % len(MARKET_EVENTS)].name
-        self.coins -= INFORMATION_PRICE
-        self.market_tip = tip
-        self.market_tip_period = period + 1
-        self.finish_order()
-        return True, f"{INFORMATION_PRICE} 코인으로 시장 정보를 구매했습니다."
 
     def rental_reward(self, order):
         if order.customer == "npc_novice":

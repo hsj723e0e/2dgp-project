@@ -23,21 +23,6 @@ CUSTOMER_WEIGHTS = {"npc_novice": 40, "npc_expert": 30, "npc_tourist": 15, "npc_
 EARLY_CUSTOMER_WEIGHTS = {"npc_novice": 65, "npc_expert": 20, "npc_tourist": 10, "npc_broker": 4, "npc_mysterious": 1}
 REWARD_NAMES = {"coins": "코인", "item_chip": "정밀제어칩", "item_core": "고출력 코어", "item_secret": "수상한 상자", "sale_boost": "판매가 1.2배 · 60초"}
 
-INFORMATION_PRICE = 15
-MARKET_INTERVAL = 60
-
-@dataclass(frozen=True)
-class MarketEvent:
-    name: str
-    equipment: tuple
-
-
-MARKET_EVENTS = (
-    MarketEvent("소행성 채굴 구역 개방", ("eq_drill_01", "eq_drill_02", "eq_drill_advanced")),
-    MarketEvent("우주정거장 외벽 점검", ("eq_suit_01", "eq_suit_02", "eq_oxygen_01", "eq_oxygen_02", "eq_suit_advanced", "eq_oxygen_advanced")),
-    MarketEvent("화물선 운항 중단", EXPERT_EQUIPMENT),
-)
-
 
 @dataclass(frozen=True)
 class Order:

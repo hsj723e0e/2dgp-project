@@ -103,7 +103,7 @@ Shift+클릭은 묶음 전체를 옮깁니다.
 선택한 장비는 금색 테두리로 강조하며, 오른쪽에 현재·다음 강화 단계와 숫자를 강조한 비용을 표시합니다.
 코인으로 강화 버튼 또는 Space를 누르면 선택한 장비의 강화 단계가 올라갑니다.
 강화 비용은 다음 강화 단계에 초급 8, 중급 12, 고급 18을 곱한 코인입니다.
-기본 장비는 +13까지 강화할 수 있으며, 강화 단계당 대여 성공률이 1%p 증가합니다.
+기본 장비는 +13까지 강화할 수 있으며, 강화 단계당 대여 성공률이 2%p 증가합니다.
 여러 장비를 함께 대여하면 선택한 장비들의 평균 강화 단계로 성공률을 계산하고 최대 98%를 적용합니다.
 
 ## 개인 최상급 장비
@@ -146,15 +146,12 @@ Space 또는 선택 확정 버튼으로 판매합니다. `2` 대여를 선택하
 요청 장비가 모두 준비되어야 거래할 수 있습니다. 판매 시 선택한 장비를 즉시 차감하고 코인을 받습니다.
 `3` 또는 거절 버튼으로 주문을 거절합니다.
 
-기본 판매가는 고철 드릴 32, 보급형 우주복 50, 소형 산소통 38, 합금 드릴 46,
-강화 우주복 70, 순환형 산소통 52코인입니다. 60초마다 시장 사건이 순환하며 영향을 받는
-장비 판매가는 1.25배로 증가하며 소수 코인은 버립니다.
-사건은 소행성 채굴 구역 개방(드릴), 우주정거장 외벽 점검(우주복·산소 장치),
-화물선 운항 중단(중급·고급 장비) 순서입니다.
-
+판매가는 재고나 시간에 따라 변하지 않습니다. 드릴·우주복·산소 장치 순서로 초급 80·110·90, 중급 200·280·220, 에픽 520·720·580코인입니다.
 우주 관광객은 장비 합계 가격의 1.3배로 판매합니다.
 정보상에게도 다른 손님처럼 장비 판매 또는 대여를 선택합니다.
 정보상 대여에 성공하면 60초 동안 모든 판매가가 1.2배가 됩니다.
+효과가 발동하기 전부터 기다리던 손님의 판매에도 적용합니다.
+관광객 1.3배 → 정보상 효과 1.2배 순서로 계산하며 각 단계에서 소수 코인을 버립니다.
 
 ## 대여
 
@@ -290,8 +287,7 @@ Sign sprite prompt
 Generate a single standalone freestanding order notice sign sprite for the supplied pixel-art space workshop. The supplied room image is a style and perspective reference only. Draw ONLY a small industrial metal noticeboard supported by one sturdy central metal post and a wide stable low base with two short feet. Three-quarter front view matching the room furniture, with the top edge slightly visible. Rectangular board with warm brass metal edging, dark navy display face, a few small pinned cream order cards and tiny teal status lights. No words, letters, numerals, readable text or symbols that resemble writing. The full board, post and feet must be visible. Chunky crisp pixel art, warm amber and cyan lighting, suitable for a 144x144 pixel world prop. Transparent background, no surrounding room, no floor tile, no separate shadow. Square composition, the sign occupies almost the entire height and the feet sit close to the bottom edge with a small transparent margin. One asset only.
 ```
 
-고급 장비의 기본 판매 가격은 초경합금 드릴 94, 고내압 탐사복 138, 고효율 산소 재생기 110코인입니다.
-시세 사건의 종류별 수요 증가에도 고급 장비를 포함합니다.
+고급 장비의 기본 판매 가격은 초경합금 드릴 520, 고내압 탐사복 720, 고효율 산소 재생기 580코인입니다.
 
 
 ### 고급 장비 에셋 생성 기록

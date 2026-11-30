@@ -2,7 +2,7 @@ import random
 import unittest
 
 from game_state import GameState, RECIPES
-from orders import INFORMATION_PRICE, MARKET_EVENTS, MARKET_INTERVAL, Order, create_order
+from orders import Order, SALE_PRICES, create_order
 
 
 class TradingTests(unittest.TestCase):
@@ -45,37 +45,15 @@ class TradingTests(unittest.TestCase):
         self.assertFalse(self.state.sell_order(old.identifier)[0])
         self.assertIs(self.state.current_order, current)
 
-    def test_market_changes_sale_prices_but_keeps_material_purchase_price(self):
-        order = Order(1, "npc_novice", (("eq_drill_01", 1), ("eq_suit_01", 1)))
-        self.assertEqual(self.state.sale_value(order), 190)
-        self.now = MARKET_INTERVAL
-        self.assertEqual(self.state.market_event, MARKET_EVENTS[0])
-        self.assertEqual(self.state.sale_value(order), 210)
-        self.now = MARKET_INTERVAL * 2
-        self.assertEqual(self.state.market_event, MARKET_EVENTS[1])
-        self.assertEqual(self.state.sale_value(order), 217)
+    def test_base_sale_prices_stay_fixed_as_time_passes(self):
+        for image, price in SALE_PRICES.items():
+            order = Order(1, "npc_novice", ((image, 2),))
+            for at in (0, 59, 60, 120, 480, 1199):
+                self.now = at
+                self.assertEqual(self.state.sale_value(order), price * 2)
+        self.now = 120
         self.state.purchase("mat_01", 1)
         self.assertEqual(self.state.coins, 92)
-
-    def test_information_payment_reports_the_actual_next_event_and_expires(self):
-        self.state.current_order = Order(50, "npc_broker", ())
-        self.assertFalse(self.state.sell_order(50)[0])
-        self.assertTrue(self.state.buy_information(50)[0])
-        self.assertEqual(self.state.coins, 100 - INFORMATION_PRICE)
-        predicted = self.state.known_next_event
-        self.assertEqual(predicted, MARKET_EVENTS[0].name)
-        self.assertFalse(self.state.buy_information(50)[0])
-        self.now = MARKET_INTERVAL
-        self.assertEqual(self.state.market_event.name, predicted)
-        self.assertIsNone(self.state.known_next_event)
-
-    def test_insufficient_information_funds_do_not_consume_order_or_inventory(self):
-        self.state.current_order = Order(51, "npc_broker", ())
-        self.state.coins = INFORMATION_PRICE - 1
-        self.assertFalse(self.state.buy_information(51)[0])
-        self.assertEqual(self.state.coins, INFORMATION_PRICE - 1)
-        self.assertEqual(self.state.current_order.identifier, 51)
-        self.assertEqual(sum(self.state.equipment.values()), 0)
 
     def test_new_session_can_buy_craft_collect_and_sell_first_order(self):
         order = self.state.current_order
