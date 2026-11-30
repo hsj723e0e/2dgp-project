@@ -161,12 +161,20 @@ class Expedition:
             self.arrival_at = None
             self.announce(f'{self.planet.name}에 도착했습니다. 우주선 밖으로 나갈 수 있습니다.')
 
-    def leave_ship(self, player):
+    def disembark_status(self):
         allowed, reason = self.launch_status()
         if not allowed:
             return False, reason
         if self.planet is None:
             return False, '먼저 목적지를 정하고 비행하세요.'
+        if self.destination != self.planet:
+            return False, f'{self.destination.name}으로 비행을 마친 뒤 우주선 밖으로 나갈 수 있습니다.'
+        return True, ''
+
+    def leave_ship(self, player):
+        allowed, reason = self.disembark_status()
+        if not allowed:
+            return False, reason
         items = self.equipped_items()
         self.active_loadout = items
         drill, suit, oxygen = (items[category] for category in GEAR_CATEGORIES)

@@ -59,6 +59,52 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_flight()
         self.assertEqual(self.expedition.planet, PLANETS[2])
 
+    def test_selecting_another_planet_after_arrival_requires_a_new_completed_flight(self):
+        self.expedition.destination = PLANETS[5]
+        self.assertTrue(self.expedition.launch()[0])
+        self.now = PLANETS[5].flight_seconds
+        self.expedition.update_flight()
+        self.expedition.destination = PLANETS[8]
+        before = (self.player.x, self.player.y)
+        self.assertFalse(self.expedition.disembark_status()[0])
+        self.assertFalse(self.expedition.leave_ship(self.player)[0])
+        self.assertFalse(self.expedition.outside)
+        self.assertEqual(self.expedition.planet, PLANETS[5])
+        self.assertEqual((self.player.x, self.player.y), before)
+        self.assertTrue(self.expedition.launch()[0])
+        self.now += PLANETS[8].flight_seconds - .001
+        self.expedition.update_flight()
+        self.assertFalse(self.expedition.leave_ship(self.player)[0])
+        self.now += .001
+        self.expedition.update_flight()
+        self.assertTrue(self.expedition.leave_ship(self.player)[0])
+        self.assertEqual(self.expedition.planet, PLANETS[8])
+
+    def test_planet_card_click_cannot_bypass_disembark_check_and_reselecting_location_works(self):
+        from types import SimpleNamespace
+        from exploration_panel import FlightPanel, DISEMBARK, planet_bounds
+        self.expedition.destination = PLANETS[5]
+        self.expedition.launch()
+        self.now = PLANETS[5].flight_seconds
+        self.expedition.update_flight()
+        game = SimpleNamespace(state=self.state, expedition=self.expedition,
+                               player=self.player, navigation_open=True)
+        panel = FlightPanel(game)
+        def click(bounds):
+            left, bottom, right, top = bounds
+            panel.handle_click((left+right)/2, (bottom+top)/2)
+        click(planet_bounds(8))
+        click(DISEMBARK)
+        self.assertFalse(self.expedition.outside)
+        self.assertTrue(game.navigation_open)
+        self.assertFalse(self.expedition.disembark_status()[0])
+        click(planet_bounds(5))
+        self.assertTrue(self.expedition.disembark_status()[0])
+        click(DISEMBARK)
+        self.assertTrue(self.expedition.outside)
+        self.assertFalse(game.navigation_open)
+        self.assertEqual(self.expedition.planet, PLANETS[5])
+
     def test_each_planet_has_only_its_resources_and_walkable_landing(self):
         for index, planet in enumerate(PLANETS):
             self.land(index)

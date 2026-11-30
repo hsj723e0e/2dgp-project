@@ -102,7 +102,8 @@ class FlightPanel:
                 game.text(834, top - 44, '미착용', 18, RED)
         allowed, reason = expedition.launch_status()
         game.draw_button(LAUNCH, '비행 시작', allowed)
-        game.draw_button(DISEMBARK, '우주선 밖으로', allowed and expedition.planet is not None)
+        can_disembark, _ = expedition.disembark_status()
+        game.draw_button(DISEMBARK, '우주선 밖으로', can_disembark)
         if expedition.flying:
             game.text(140, 207, f'{expedition.flight_destination.name} 이동 중', 22, CYAN)
             game.text(410, 207, f'{expedition.flight_remaining:.1f}초', 26, GOLD)
