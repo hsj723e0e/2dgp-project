@@ -23,11 +23,16 @@ def contains(bounds, x, y):
 
 
 def window_body(expedition):
+    """The departure body recedes before the arrival body approaches."""
     if not expedition.flying:
-        return expedition.planet or PLANETS[2], 280.0
-    seconds = expedition.flight_destination.flight_seconds
-    progress = max(0, min(1, 1-expedition.flight_remaining/seconds))
-    return expedition.flight_destination, 80+200*progress
+        return expedition.planet or PLANETS[2], 480.0
+    progress = max(0, min(1, 1-expedition.flight_remaining/expedition.flight_destination.flight_seconds))
+    if progress < 0.5:
+        planet, amount = expedition.flight_origin, 1-progress*2
+    else:
+        planet, amount = expedition.flight_destination, (progress-0.5)*2
+    smooth = amount*amount*(3-2*amount)
+    return planet, 480*smooth
 
 
 def door_path(player):

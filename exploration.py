@@ -78,6 +78,7 @@ class Expedition:
         self.planet = None
         self.arrival_at = None
         self.flight_destination = None
+        self.flight_origin = PLANETS[2]
         self.loadout = {}
         self.active_loadout = {}
         self.outside = False
@@ -151,6 +152,7 @@ class Expedition:
         allowed, reason = self.launch_status()
         if not allowed:
             return False, reason
+        self.flight_origin = self.planet or PLANETS[2]
         self.flight_destination = self.destination
         self.arrival_at = self.state.clock() + self.destination.flight_seconds
         self.planet = None

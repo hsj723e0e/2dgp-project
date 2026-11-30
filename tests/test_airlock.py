@@ -105,6 +105,35 @@ class AirlockTests(unittest.TestCase):
         self.assertFalse(self.airlock.busy)
         self.assertEqual(self.game.expedition.planet, PLANETS[5])
 
+    def test_window_departure_recedes_then_locked_destination_approaches_and_fills_window(self):
+        from airlock import window_body
+        expedition = self.game.expedition
+        expedition.destination = PLANETS[1]
+        expedition.launch()
+        expedition.destination = PLANETS[8]
+        stages = []
+        for progress in (0, .25, .49, .5, .75, 1):
+            self.now = PLANETS[1].flight_seconds*progress
+            stages.append(window_body(expedition))
+        self.assertEqual([planet for planet, size in stages], [PLANETS[2]]*3+[PLANETS[1]]*3)
+        self.assertGreater(stages[0][1], stages[1][1])
+        self.assertGreater(stages[1][1], stages[2][1])
+        self.assertEqual(stages[3][1], 0)
+        self.assertLess(stages[3][1], stages[4][1])
+        self.assertLess(stages[4][1], stages[5][1])
+        self.assertEqual(stages[5][1], 480)
+        expedition.update_flight()
+        self.assertEqual(window_body(expedition), (PLANETS[1], 480))
+
+    def test_next_trip_uses_current_arrived_planet_as_departure(self):
+        self.arrive(1)
+        expedition = self.game.expedition
+        expedition.destination = PLANETS[3]
+        self.assertTrue(expedition.launch()[0])
+        self.assertEqual(expedition.flight_origin, PLANETS[1])
+        self.assertEqual(expedition.flight_destination, PLANETS[3])
+        self.assertIsNone(expedition.planet)
+
 
 if __name__ == '__main__':
     unittest.main()
