@@ -8,9 +8,9 @@ from time import perf_counter
 
 from pico2d import pico2d as p2
 import sdl2
+
 from number_sprites import NumberSprites, is_asset_number
 from surface_assets import SpriteAtlas
-
 from minion_panel import MinionPanel
 from minion_view import MinionView
 from order_board_view import OrderBoardView
@@ -77,6 +77,9 @@ class Game:
                                              'hit-spark', 'dirt-explosion', 'small-explosion', 'charge-up','lightning-strike',
                                              'plasma-ball','spirit-flame','fire-breath','ice-crystal','ice-spikes',
                                              'ground-slam','spin-slash','flame-pillar')}
+        self.enhancement_hammer = p2.load_image(str(ASSETS / 'ui_enhancement_hammer.png'))
+        self.enhancement_effects = {name: SpriteAtlas(ASSETS / 'pixelfx' / name)
+                                    for name in ('hammer-smash', 'level-up')}
         self.mining_meters = {kind: p2.load_image(str(ASSETS / f"ui_mining_{kind}.png"))
                               for kind in ("health", "oxygen")}
         self.drill_sound = p2.load_wav(str(ASSETS / "explore_drill.wav")) if p2.audio_on else None
@@ -92,14 +95,15 @@ class Game:
         image_names = {entry.image for station in STATIONS for entry in station.entries}
         self.icons = {name: p2.load_image(str(ASSETS / f"{name}.png")) for name in image_names}
         self.icons["coins"] = p2.load_image(str(ASSETS / "ui_coin.png"))
+        self.icons["sale_boost"] = self.icons["coins"]
         self.category_icons = {category: p2.load_image(str(ASSETS / filename))
                                for category, filename in CATEGORY_ICON_ASSETS.items()}
-        self.icons["sale_boost"] = self.icons["coins"]
         self.grayscale_icons = {name: load_grayscale_image(ASSETS / f"{name}.png")
                                 for name in image_names if not name.startswith("npc_")}
         self.grayscale_category_icons = {category: load_grayscale_image(ASSETS / filename)
                                          for category, filename in CATEGORY_ICON_ASSETS.items()}
         self.fonts = load_fonts()
+        self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.player = Player()
         self.state = GameState(starter_equipment=True)
         self.running = True
@@ -116,7 +120,6 @@ class Game:
         self.storage_panel = StoragePanel(self)
         self.material_storage_panel = MaterialStoragePanel(self)
         self.workbench_panel = WorkbenchPanel(self)
-        self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.customer_board = CustomerBoard(self)
         self.customer_effects = CustomerEffectsView(self, ASSETS)
         self.order_board_view = OrderBoardView(self)
@@ -124,8 +127,8 @@ class Game:
         self.result_screen = SessionResults(self)
         self.expedition = Expedition(self.state)
         self.expedition.announce('재료 보관대에 시작 재료가 있습니다. 꺼내서 첫 장비를 제작하세요.')
-        self.flight_panel = FlightPanel(self)
         self.airlock = Airlock(self, ASSETS)
+        self.flight_panel = FlightPanel(self)
         self.surface_view = SurfaceView(self)
         self.navigation_open = False
 
@@ -337,6 +340,11 @@ class Game:
             if self.active_station and self.active_station.name == "주문 게시판":
                 self.feedback = ""
         self.expedition.update_flight()
+        if self.airlock.busy:
+            self.airlock.update(dt)
+            return
+        if self.airlock.dialogue:
+            return
         if self.expedition.outside:
             dx, dy, keys = self.movement_input()
             focused = bool(sdl2.SDL_GetKeyboardFocus())
@@ -354,11 +362,6 @@ class Game:
                 self.next_drill_sound = 0.0
             if not self.expedition.outside:
                 self.inventory_open = False
-            return
-        if self.airlock.busy:
-            self.airlock.update(dt)
-            return
-        if self.airlock.dialogue:
             return
         if self.active_station or self.inventory_open or self.navigation_open or self.selected_minion is not None:
             return
@@ -501,7 +504,7 @@ class Game:
                 controls = "TAB 작업대 전환   ↑ ↓ 장비 선택   재료 1·2·3   SPACE 제작 / 잠금 해제   E / ESC 닫기"
             elif self.active_station.name == "주문 게시판":
                 controls = "1 판매   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
-                if self.state.current_order and self.state.current_order.customer == "npc_tourist":
+                if self.state.current_order and self.state.current_order.customer == 'npc_tourist':
                     controls = "1 판매   3 거절   TAB 대여 현황   E / ESC 닫기"
                 if self.order_board_view.locked:
                     controls = "SPACE 게시판 잠금 해제   E / ESC 닫기"

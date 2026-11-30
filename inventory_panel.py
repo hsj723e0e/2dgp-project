@@ -227,7 +227,7 @@ class StoragePanel:
 
 def resource_slot_bounds(index):
     left = 158 + (index % 3) * 184
-    top = 500 - (index // 3) * 164
+    top = 470 - (index // 3) * 164
     return (left, top - 96, left + 96, top)
 
 
@@ -258,6 +258,7 @@ class MaterialStoragePanel:
         game.text(116, 591, '재료 보관대', 30)
         game.draw_button(CLOSE_STORAGE, '닫기')
         fill_rect(116, 551, 1039, 1, BORDER)
+        game.text(158, 530, '보유 갯수', 22)
         for index, entry in enumerate(RESOURCE_ITEMS):
             left, bottom, right, top = resource_slot_bounds(index)
             quantity = state.resource_storage[entry.image]
@@ -272,11 +273,11 @@ class MaterialStoragePanel:
             fill_rect(left + 8, bottom + 4, 80, 27, INK)
             game.text(left + 19, bottom + 18, str(quantity), 22 if quantity < 10000 else 15, CYAN if quantity else MUTED)
         fill_rect(790, 220, 1, 310, BORDER)
-        game.text(878, 530, '가방', 22)
+        game.text(878, 530, '내 가방', 22)
         game.text(1001, 530, f'{len(bag)} / 9', 18, GOLD)
         hovered = draw_grid(game, STORAGE_BAG_ORIGIN, bag, 3, 3)
         if hovered:
             game.text(878, 280, ITEM_NAMES[hovered.image], 18)
-        game.text(158, 195, '좌클릭 1개 · 우클릭 10개 · Shift+클릭 전체', 18, MUTED)
+        game.text(158, 165, '좌클릭 1개 · 우클릭 10개 · Shift+클릭 전체', 18, MUTED)
         if game.feedback:
-            game.text(158, 143, game.feedback, 18, CYAN if game.feedback_success else RED)
+            game.text(158, 120, game.feedback, 18, CYAN if game.feedback_success else RED)
