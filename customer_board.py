@@ -247,9 +247,15 @@ class CustomerBoard:
                     x = 275 + index * 48
                     requested = image in requested_images
                     fill_rect(x, 263, 44, 58, (20, 40, 56) if requested else (30, 30, 30))
-                    draw_item_icon(game, image, x + 22, 300, 36, 36, grayscale=not requested)
-                    game.text(x + 5, 277, str(quantity), 22 if quantity < 1000 else 15,
-                              CYAN if requested else (160, 160, 160))
+                    draw_item_icon(game, image, x + 22, 304, 34, 34, grayscale=not requested)
+                    value = str(quantity)
+                    number_height = min(20, 38 / (len(value) * 0.72))
+                    number_width = len(value) * number_height * 0.72
+                    fill_rect(x + 2, 264, 40, 22, INK if requested else (24, 24, 24))
+                    game.number_sprites.draw(x + (44 - number_width) / 2, 275,
+                                             value, number_height,
+                                             CYAN if requested else (160, 160, 160),
+                                             game.fonts[18])
             if order.customer == "npc_broker":
                 game.text(278, 465, "코인을 받고 다음 시장 사건을 알려드립니다.", 18)
                 game.text(278, 425, f"정보 가격 {INFORMATION_PRICE} 코인", 22, GOLD)

@@ -8,6 +8,7 @@ from time import perf_counter
 
 from pico2d import pico2d as p2
 import sdl2
+from number_sprites import NumberSprites, is_asset_number
 
 from minion_panel import MinionPanel
 from minion_view import MinionView
@@ -101,6 +102,7 @@ class Game:
         self.storage_panel = StoragePanel(self)
         self.material_storage_panel = MaterialStoragePanel(self)
         self.workbench_panel = WorkbenchPanel(self)
+        self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.customer_board = CustomerBoard(self)
         self.enhancement_panel = EnhancementPanel(self)
         self.result_screen = SessionResults(self)
@@ -110,7 +112,10 @@ class Game:
         self.navigation_open = False
 
     def text(self, x, y, text, size=18, color=CREAM):
-        self.fonts[size].draw(x, y, text, color)
+        if is_asset_number(text, size):
+            self.number_sprites.draw(x, y, text, size, color, self.fonts[size])
+        else:
+            self.fonts[size].draw(x, y, text, color)
 
     def reset_session(self):
         self.state = GameState(starter_equipment=True)
