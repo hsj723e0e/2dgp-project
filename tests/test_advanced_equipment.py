@@ -75,7 +75,7 @@ class AdvancedEquipmentTests(unittest.TestCase):
         self.state.current_order = Order(91, 'npc_expert', requirements)
         self.assertTrue(self.state.start_rental(91, tuple(unit.identifier for unit in units))[0])
         self.state.rng.random = lambda: 0
-        self.now = 30
+        self.now = 70
         self.state.update_rentals()
         for unit in units:
             self.assertIs(self.state.available_units(unit.equipment)[0], unit)

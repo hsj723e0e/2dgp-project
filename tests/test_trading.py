@@ -47,13 +47,13 @@ class TradingTests(unittest.TestCase):
 
     def test_market_changes_sale_prices_but_keeps_material_purchase_price(self):
         order = Order(1, "npc_novice", (("eq_drill_01", 1), ("eq_suit_01", 1)))
-        self.assertEqual(self.state.sale_value(order), 82)
+        self.assertEqual(self.state.sale_value(order), 190)
         self.now = MARKET_INTERVAL
         self.assertEqual(self.state.market_event, MARKET_EVENTS[0])
-        self.assertEqual(self.state.sale_value(order), 90)
+        self.assertEqual(self.state.sale_value(order), 210)
         self.now = MARKET_INTERVAL * 2
         self.assertEqual(self.state.market_event, MARKET_EVENTS[1])
-        self.assertEqual(self.state.sale_value(order), 94)
+        self.assertEqual(self.state.sale_value(order), 217)
         self.state.purchase("mat_01", 1)
         self.assertEqual(self.state.coins, 92)
 

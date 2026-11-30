@@ -44,7 +44,7 @@ class RentalInventorySelectionTests(unittest.TestCase):
         self.assertIsNone(self.state.current_order)
         self.assertEqual(len(self.state.rentals), 1)
         self.assertEqual(self.state.rentals[0].units, (second, third))
-        self.assertAlmostEqual(self.state.rentals[0].success_probability, .87)
+        self.assertAlmostEqual(self.state.rentals[0].success_probability, .94)
         self.assertEqual(self.state.available_units("eq_suit_01"), (first,))
 
     def test_per_type_quota_blocks_extra_items_until_other_requested_type_is_selected(self):
@@ -82,7 +82,7 @@ class RentalInventorySelectionTests(unittest.TestCase):
         self.assertEqual(self.board.unit_action, "sell")
         self.assertEqual(self.state.coins, 100)
         self.board.confirm_selection()
-        self.assertEqual(self.state.coins, 132)
+        self.assertEqual(self.state.coins, 180)
         self.assertIsNone(self.state.current_order)
 
 

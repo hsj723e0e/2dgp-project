@@ -31,7 +31,7 @@ class SessionClockTests(unittest.TestCase):
 
     def test_deadline_result_settles_due_rentals_once_and_freezes_personal_levels(self):
         now = [0.0]
-        state = GameState(clock=lambda: now[0], session_duration=25)
+        state = GameState(clock=lambda: now[0], session_duration=45)
         state.equipment["eq_drill_01"] = 1
         state.current_order = Order(1, "npc_novice", (("eq_drill_01", 1),))
         state.start_rental(1)

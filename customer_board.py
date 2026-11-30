@@ -4,7 +4,7 @@ from collections import Counter
 
 import sdl2
 
-from orders import CUSTOMER_NAMES, INFORMATION_PRICE, RENTAL_DURATIONS
+from orders import CUSTOMER_NAMES, RENTAL_DURATIONS
 from inventory_panel import draw_grid, slot_bounds
 from ui import draw_item_icon, CYAN, GOLD, INK, MUTED, RED, fill_rect, quantity_badge
 from workshop import EQUIPMENT, HEIGHT, WIDTH
@@ -50,6 +50,8 @@ class CustomerBoard:
         if order is None:
             return
         available, reason = state.order_status(order.identifier)
+        if action == 'rent' and order.customer == 'npc_tourist':
+            available, reason = False, '우주 관광객은 판매만 가능합니다.'
         if not available:
             self.game.feedback_success, self.game.feedback = False, reason
             return
@@ -183,7 +185,7 @@ class CustomerBoard:
 
     def rent(self):
         order = self.game.state.current_order
-        if order is not None and order.customer != "npc_broker":
+        if order is not None:
             self.begin_selection("rent")
 
     def sell(self):
@@ -191,10 +193,7 @@ class CustomerBoard:
         order = state.current_order
         if order is None:
             return
-        if order.customer == "npc_broker":
-            self.game.feedback_success, self.game.feedback = state.buy_information(order.identifier)
-        else:
-            self.begin_selection("sell")
+        self.begin_selection("sell")
 
     def decline(self):
         order = self.game.state.current_order
@@ -235,7 +234,7 @@ class CustomerBoard:
                 game.text(328, y, EQUIPMENT_NAMES[equipment], 18)
                 game.text(535, y, '×', 18, MUTED)
                 game.text(565, y, str(quantity), 26, GOLD)
-            if order.customer != "npc_broker":
+            if order.quantity:
                 game.text(278, 333, "보유 아이템", 15, MUTED)
                 owned = Counter()
                 for item in state.inventory_items():
@@ -256,25 +255,26 @@ class CustomerBoard:
                                              value, number_height,
                                              CYAN if requested else (160, 160, 160),
                                              game.fonts[18])
-            if order.customer == "npc_broker":
-                game.text(278, 465, "코인을 받고 다음 시장 사건을 알려드립니다.", 18)
-                game.text(278, 425, f"정보 가격 {INFORMATION_PRICE} 코인", 22, GOLD)
-                available, reason = state.information_status(order.identifier)
-                game.draw_button(SELL, f"1 정보 {INFORMATION_PRICE} 코인", available)
+            available, reason = state.order_status(order.identifier)
+            value = state.sale_value(order)
+            fill_rect(752, 228, 116 if order.customer != 'npc_tourist' else 256, 88, (20, 40, 56))
+            game.text(762, 301, '판매 ×1.3' if order.customer == 'npc_tourist' else '판매', 22, GOLD)
+            draw_item_icon(game, 'coins', 782, 258, 36, 36)
+            game.text(808, 258, str(value), 26, GOLD)
+            game.draw_button(SELL, '1 판매하기', available)
+            if order.customer == 'npc_tourist':
+                game.text(780, 236, '판매 전용 손님', 15, MUTED)
             else:
-                available, reason = state.order_status(order.identifier)
-                value = state.sale_value(order)
-                fill_rect(752, 228, 116, 88, (20, 40, 56))
                 fill_rect(880, 228, 128, 88, (20, 40, 56))
-                game.text(762, 301, "판매", 22, GOLD)
-                draw_item_icon(game, "coins", 782, 258, 36, 36)
-                game.text(808, 258, str(value), 26, GOLD)
                 reward, amount = state.rental_reward(order)
-                game.text(890, 301, "대여", 22, CYAN)
-                draw_item_icon(game, reward, 910, 258, 36, 36)
-                game.text(938, 258, str(amount), 26, CYAN)
-                game.draw_button(SELL, "1 판매하기", available)
-                game.draw_button(RENT, "2 대여하기", available)
+                game.text(890, 301, '대여', 22, CYAN)
+                draw_item_icon(game, reward, 910, 265, 36, 36)
+                game.text(938, 265, '×1.2' if reward == 'sale_boost' else str(amount), 22, CYAN)
+                if reward == 'sale_boost':
+                    game.text(888, 236, '판매가 · 60초', 15, MUTED)
+                elif reward == 'item_secret':
+                    game.text(886, 236, '즉시 자동 사용', 15, MUTED)
+                game.draw_button(RENT, '2 대여하기', available)
             if reason and not game.feedback:
                 game.text(278, 224, reason, 15, GOLD)
             game.draw_button(DECLINE, "3  거절하기")
@@ -321,7 +321,9 @@ class CustomerBoard:
             game.text(758, 279, "보상 없음", 18, RED)
         else:
             draw_item_icon(game, contract.reward_item, 774, 279, 28, 28)
-            game.text(802, 279, str(contract.reward_amount), 22, CYAN)
+            game.text(802, 279, '판매 ×1.2 · 60초' if contract.reward_item == 'sale_boost'
+                      else '자동 사용 · 성공률 100%' if contract.reward_item == 'item_secret'
+                      else str(contract.reward_amount), 18, CYAN)
         for index, (equipment, quantity) in enumerate(contract.order.requirements):
             y = 237 - index * 34
             game.text(758, y + 16, EQUIPMENT_NAMES[equipment], 15)

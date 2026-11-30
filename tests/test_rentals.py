@@ -39,10 +39,15 @@ class RentalTests(unittest.TestCase):
                 self.assertEqual(self.state.equipment, inventory)
                 expected_coins = coins + amount if reward == "coins" else coins
                 self.assertEqual(self.state.coins, expected_coins)
-                if reward != "coins":
+                if reward not in ('coins', 'item_secret', 'sale_boost'):
                     rewards[reward] += amount
+                elif reward in ('item_secret', 'sale_boost'):
+                    kind = 'rental_guarantee' if reward == 'item_secret' else 'sale_boost'
+                    self.assertEqual(self.state.customer_effect_remaining(kind), 60)
                 self.assertEqual(self.state.rewards, rewards)
+                notices = self.state.customer_effect_notices.copy()
                 self.state.update_rentals()
+                self.assertEqual(self.state.customer_effect_notices, notices)
                 self.assertEqual(self.state.equipment, inventory)
                 self.assertEqual(self.state.coins, expected_coins)
                 self.assertEqual(self.state.rewards, rewards)
@@ -57,7 +62,7 @@ class RentalTests(unittest.TestCase):
         self.state.rng.random.return_value = 0.99
         self.assertTrue(self.state.start_rental(order.identifier)[0])
         loaned_inventory = self.state.equipment.copy()
-        self.now = 40
+        self.now = RENTAL_DURATIONS["npc_mysterious"]
         self.state.update_rentals()
         self.assertEqual(self.state.rentals[-1].status, "lost")
         self.assertEqual(self.state.equipment, loaned_inventory)
@@ -101,27 +106,28 @@ class RentalTests(unittest.TestCase):
         self.assertEqual(len(self.state.rentals), 1)
         self.assertEqual(self.state.coins, 100)
 
-    def test_contract_keeps_its_reward_and_probability_when_market_changes(self):
-        order = self.supply_order("npc_tourist")
+    def test_contract_keeps_its_reward_and_probability_as_time_passes(self):
+        order = self.supply_order("npc_novice")
         reward, amount = self.state.rental_reward(order)
         self.state.start_rental(order.identifier)
         contract = self.state.rentals[-1]
         self.now = 120
         with patch("game_state.RENTAL_SUCCESS_RATE", 0.0):
             self.state.update_rentals()
-        self.assertEqual(contract.success_probability, .85)
+        self.assertEqual(contract.success_probability, RENTAL_SUCCESS_RATE)
         self.assertEqual(contract.reward_item, reward)
         self.assertEqual(contract.reward_amount, amount)
-        self.assertEqual(self.state.coins, 100 + amount)
+        self.assertEqual(self.state.coins, 100)
+        self.assertEqual(self.state.rewards[reward], amount)
 
     def test_multiple_contracts_settle_independently(self):
-        for identifier, customer in enumerate(("npc_novice", "npc_expert", "npc_tourist"), 90):
+        for identifier, customer in enumerate(("npc_novice", "npc_expert", "npc_broker"), 90):
             order = self.supply_order(customer, identifier)
             self.assertTrue(self.state.start_rental(order.identifier)[0])
-        self.now = 25
+        self.now = RENTAL_DURATIONS["npc_novice"]
         self.state.update_rentals()
         self.assertEqual([rental.status for rental in self.state.rentals], ["success", "active", "active"])
-        self.now = 35
+        self.now = max(RENTAL_DURATIONS.values())
         self.state.update_rentals()
         self.assertTrue(all(rental.status == "success" for rental in self.state.rentals))
         self.assertEqual(self.state.rng.random.call_count, 3)

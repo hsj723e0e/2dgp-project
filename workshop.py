@@ -61,9 +61,9 @@ MATERIALS = (
 CUSTOMERS = (
     Entry("초보 작업자", "npc_novice", "대여 성공 보상 · 정밀제어칩"),
     Entry("전문 탐사원", "npc_expert", "대여 성공 보상 · 고출력 코어"),
-    Entry("우주 관광객", "npc_tourist", "판매·대여 보상 · 골드"),
-    Entry("수상한 손님", "npc_mysterious", "대여 성공 보상 · 미확인 아이템"),
-    Entry("정보상", "npc_broker", "공방의 시장 사건 정보를 제공하는 손님"),
+    Entry("우주 관광객", "npc_tourist", "판매 전용 · 판매가 1.3배"),
+    Entry("수상한 상인", "npc_mysterious", "대여 성공 · 수상한 상자 즉시 사용"),
+    Entry("정보상", "npc_broker", "대여 성공 · 60초 동안 판매가 1.2배"),
 )
 
 PERSONAL_EQUIPMENT = (
@@ -72,7 +72,7 @@ PERSONAL_EQUIPMENT = (
     Entry("자급형 생명유지장치", "eq_oxygen_03", "최상급 산소 장치 · 고출력 코어 12개로 제작"),
     Entry("정밀제어칩", "item_chip", "개인 장비 강화 시 3개 사용"),
     Entry("고출력 코어", "item_core", "최상급 장비 제작 시 12개 사용"),
-    Entry("미확인 상자", "item_secret", "수상한 손님 대여 보상 · 효과 미정"),
+    Entry("수상한 상자", "item_secret", "획득 즉시 사용 · 60초 동안 대여 성공률 100%"),
 )
 
 

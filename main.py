@@ -15,6 +15,7 @@ from minion_view import MinionView
 from inventory_panel import InventoryPanel, MaterialStoragePanel, StoragePanel
 from workbench_panel import WorkbenchPanel
 from customer_board import CustomerBoard
+from customer_effects import CustomerEffectsView
 from enhancement_panel import EnhancementPanel
 from session_results import SessionResults
 from game_state import GameState, RECIPES
@@ -81,6 +82,7 @@ class Game:
         self.icons["coins"] = p2.load_image(str(ASSETS / "ui_coin.png"))
         self.category_icons = {category: p2.load_image(str(ASSETS / filename))
                                for category, filename in CATEGORY_ICON_ASSETS.items()}
+        self.icons["sale_boost"] = self.icons["coins"]
         self.grayscale_icons = {name: load_grayscale_image(ASSETS / f"{name}.png")
                                 for name in image_names if not name.startswith("npc_")}
         self.grayscale_category_icons = {category: load_grayscale_image(ASSETS / filename)
@@ -104,6 +106,7 @@ class Game:
         self.workbench_panel = WorkbenchPanel(self)
         self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.customer_board = CustomerBoard(self)
+        self.customer_effects = CustomerEffectsView(self, ASSETS)
         self.enhancement_panel = EnhancementPanel(self)
         self.result_screen = SessionResults(self)
         self.expedition = Expedition(self.state)
@@ -417,6 +420,7 @@ class Game:
         p2.clear_canvas()
         if self.expedition.outside and self.state.result is None:
             self.surface_view.draw()
+            self.customer_effects.draw()
             return
         self.background.draw(WIDTH / 2, HEIGHT / 2)
         if self.state.result is not None:
@@ -447,7 +451,9 @@ class Game:
             elif self.active_station.name == "작업대":
                 controls = "↑ ↓ 장비 선택   재료 클릭 / 1·2·3 투입   SPACE 제작   E / ESC 닫기"
             elif self.active_station.name == "주문 게시판":
-                controls = "1 판매 / 정보   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
+                controls = "1 판매   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
+                if self.state.current_order and self.state.current_order.customer == "npc_tourist":
+                    controls = "1 판매   3 거절   TAB 대여 현황   E / ESC 닫기"
                 if self.customer_board.unit_action == "rent":
                     controls = "가방 장비 클릭 선택   요구 수량 모두 선택 시 즉시 대여   ESC 취소"
                 elif self.customer_board.unit_action:
@@ -487,6 +493,7 @@ class Game:
             if not self.active_station and not self.inventory_open:
                 self.draw_button(NAV_BUTTON, "행성 항로 / 우주선 출입")
             self.surface_view.draw_notice()
+        self.customer_effects.draw()
 
 
 def main():

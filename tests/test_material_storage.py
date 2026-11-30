@@ -22,9 +22,10 @@ class MaterialStorageTests(unittest.TestCase):
         for image, amount in quantities.items():
             self.assertTrue(self.state.withdraw_resource(image)[0])
             inventory = self.state.materials if image in self.state.materials else self.state.rewards
-            self.assertEqual(inventory[image], amount)
+            self.assertEqual(inventory[image], 0 if image == 'item_secret' else amount)
             self.assertEqual(self.state.resource_storage[image], 0)
-        self.assertEqual(self.state.inventory_used, 6)
+        self.assertEqual(self.state.inventory_used, 5)
+        self.assertEqual(self.state.customer_effect_remaining('rental_guarantee'), 60)
 
     def test_full_bag_rejects_new_resource_type_but_merges_existing_stack(self):
         self.state.materials["mat_01"] = 1

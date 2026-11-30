@@ -9,7 +9,8 @@ from time import monotonic
 from minions import Minion, MINION_PRICES, GEAR_CATEGORIES
 
 from orders import (
-    ADVANCED_EQUIPMENT, CUSTOMER_NAMES, INFORMATION_PRICE, MARKET_EVENTS, MARKET_INTERVAL,
+    ADVANCED_EQUIPMENT, CUSTOMER_NAMES, CUSTOMER_WEIGHTS, EARLY_CUSTOMER_WEIGHTS,
+    INFORMATION_PRICE, MARKET_EVENTS, MARKET_INTERVAL,
     RENTAL_DURATIONS, RENTAL_SUCCESS_RATE, SALE_PRICES, RentalContract, create_order,
 )
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT
@@ -94,7 +95,7 @@ def basic_upgrade_cost(unit):
 
 def rental_success_probability(units):
     average_level = sum(unit.level for unit in units) / len(units) if units else 0
-    return min(0.98, RENTAL_SUCCESS_RATE + average_level * 0.01)
+    return min(0.98, RENTAL_SUCCESS_RATE + average_level * 0.02)
 
 
 class GameState:
@@ -121,6 +122,9 @@ class GameState:
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
         self.rentals = []
+        self.sale_boost_until = 0.0
+        self.rental_guarantee_windows = []
+        self.customer_effect_notices = {}
         self.current_order = create_order(1, "npc_novice", self.rng)
         self.next_order_id = 2
         self.next_customer_at = None
@@ -304,6 +308,9 @@ class GameState:
     def receive_resource(self, image, quantity):
         if self.session_over or image not in self.resource_storage or type(quantity) is not int or quantity < 1:
             return False
+        if image == 'item_secret':
+            self.activate_customer_effect('rental_guarantee', self.effective_time)
+            return True
         inventory = self.resource_inventory(image)
         if inventory[image] == 0 and image not in self.staged_materials and self.inventory_free == 0:
             return False
@@ -331,6 +338,10 @@ class GameState:
         quantity = transfer_quantity(self.resource_storage[image], quantity)
         if quantity == 0:
             return False, "꺼낼 아이템이 없습니다."
+        if image == 'item_secret':
+            self.receive_resource(image, quantity)
+            self.resource_storage[image] -= quantity
+            return True, '수상한 상자를 열었습니다. 60초 동안 대여 성공률 100%'
         inventory = self.resource_inventory(image)
         if inventory[image] == 0 and image not in self.staged_materials and self.inventory_free == 0:
             return False, "가방 9칸이 가득 찼습니다."
@@ -474,12 +485,21 @@ class GameState:
     def update_customers(self):
         if self.session_over:
             return
+        elapsed = self.effective_time-self.session_started_at
+        if elapsed < 180:
+            pool = tuple(self.equipment)[:3]
+        elif elapsed < 480:
+            pool = tuple(self.equipment)[:6]
+        else:
+            pool = tuple(self.equipment)
+        chances = EARLY_CUSTOMER_WEIGHTS if elapsed < 180 else CUSTOMER_WEIGHTS
+        weights = tuple(chances[customer] for customer in CUSTOMER_NAMES)
         if self.current_order is not None or self.next_customer_at is None:
             return
         if self.clock() < self.next_customer_at:
             return
-        customer = self.rng.choices(tuple(CUSTOMER_NAMES), weights=(45, 20, 20, 10, 5), k=1)[0]
-        self.current_order = create_order(self.next_order_id, customer, self.rng)
+        customer = self.rng.choices(tuple(CUSTOMER_NAMES), weights=weights, k=1)[0]
+        self.current_order = create_order(self.next_order_id, customer, self.rng, pool)
         self.next_order_id += 1
         self.next_customer_at = None
 
@@ -528,6 +548,10 @@ class GameState:
             if event is not None and equipment in event.equipment:
                 price = price * 125 // 100
             total += price * quantity
+        if order.customer == 'npc_tourist':
+            total = total * 130 // 100
+        if self.effective_time < self.sale_boost_until:
+            total = total * 120 // 100
         return total
 
     def order_status(self, order_id, unit_ids=None):
@@ -536,8 +560,8 @@ class GameState:
         order = self.current_order
         if order is None or order.identifier != order_id:
             return False, "이미 처리된 주문입니다."
-        if order.customer == "npc_broker":
-            return False, "정보상에게는 코인으로 정보를 구매하세요."
+        if order.quantity == 0:
+            return False, "거래할 장비가 없는 주문입니다."
         if any(name not in self.equipment for name, _ in order.requirements):
             return False, "거래할 수 없는 장비가 포함되어 있습니다."
         if any(self.equipment[name] < quantity for name, quantity in order.requirements):
@@ -589,9 +613,12 @@ class GameState:
         if order.customer == "npc_novice":
             return "item_chip", order.quantity
         if order.customer == "npc_expert":
-            return "item_core", order.quantity
+            advanced_count = sum(quantity for image, quantity in order.requirements if image in ADVANCED_EQUIPMENT)
+            return "item_core", order.quantity + advanced_count
+        if order.customer == "npc_broker":
+            return "sale_boost", 1
         if order.customer == "npc_tourist":
-            return "coins", max(1, self.sale_value(order) * 60 // 100)
+            raise ValueError('우주 관광객은 판매만 가능합니다.')
         if order.customer == "npc_mysterious":
             return "item_secret", 1
         raise ValueError("The information broker has no rental contract")
@@ -601,6 +628,8 @@ class GameState:
         if not available:
             return False, reason
         order = self.current_order
+        if order.customer == 'npc_tourist':
+            return False, '우주 관광객은 판매만 가능합니다.'
         reward_item, reward_amount = self.rental_reward(order)
         units = self.order_units(order, unit_ids)
         contract = RentalContract(
@@ -616,13 +645,45 @@ class GameState:
         self.finish_order()
         return True, "대여를 시작했습니다. 대여 현황에서 결과를 확인하세요."
 
+    def activate_customer_effect(self, kind, at):
+        if kind == 'sale_boost':
+            self.sale_boost_until = max(self.sale_boost_until, at + 60)
+        elif kind == 'rental_guarantee':
+            windows = sorted((*self.rental_guarantee_windows, (at, at + 60)))
+            merged = []
+            for start, end in windows:
+                if merged and start <= merged[-1][1]:
+                    merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+                else:
+                    merged.append((start, end))
+            self.rental_guarantee_windows = merged
+        else:
+            raise ValueError('Unknown customer effect')
+        if at + 60 > self.effective_time:
+            self.customer_effect_notices[kind] = self.clock()
+
+    def customer_effect_remaining(self, kind):
+        until = self.sale_boost_until if kind == 'sale_boost' else (
+            self.rental_guarantee_windows[-1][1] if self.rental_guarantee_windows else 0)
+        return max(0.0, until - self.effective_time)
+
+    def guaranteed_rental_at(self, at):
+        return any(start <= at < end for start, end in self.rental_guarantee_windows)
+
     def update_rentals(self):
         if self.result is not None:
             return
         now = self.effective_time
-        for contract in self.rentals:
+        if self.rewards['item_secret']:
+            self.rewards['item_secret'] = 0
+            self.activate_customer_effect('rental_guarantee', now)
+        contracts = sorted(self.rentals, key=lambda contract: (
+            contract.due_at, contract.reward_item != 'item_secret', contract.order.identifier))
+        for contract in contracts:
             if contract.status == "active" and now >= contract.due_at:
-                if self.rng.random() >= contract.success_probability:
+                if self.guaranteed_rental_at(contract.due_at):
+                    contract.success_probability = 1.0
+                elif self.rng.random() >= contract.success_probability:
                     contract.status = "lost"
                     continue
                 contract.status = "returning"
@@ -632,6 +693,11 @@ class GameState:
                                            for _ in range(quantity))
             if contract.status != "returning":
                 continue
+            if (contract.reward_item in ('sale_boost', 'item_secret')
+                    and contract.received_reward < contract.reward_amount):
+                kind = 'sale_boost' if contract.reward_item == 'sale_boost' else 'rental_guarantee'
+                self.activate_customer_effect(kind, contract.due_at)
+                contract.received_reward = contract.reward_amount
             count = min(self.inventory_free, len(contract.units) - contract.returned_count)
             units = contract.units[contract.returned_count:contract.returned_count + count]
             self.return_units(units)
@@ -639,11 +705,11 @@ class GameState:
             if contract.returned_count < len(contract.units):
                 continue
             remaining_reward = contract.reward_amount - contract.received_reward
-            if contract.reward_item == "coins":
-                self.coins += remaining_reward
-                contract.received_reward += remaining_reward
-            else:
-                if (self.rewards[contract.reward_item] > 0
+            if remaining_reward:
+                if contract.reward_item == "coins":
+                    self.coins += remaining_reward
+                    contract.received_reward += remaining_reward
+                elif (self.rewards[contract.reward_item] > 0
                         or contract.reward_item in self.staged_materials or self.inventory_free > 0):
                     self.rewards[contract.reward_item] += remaining_reward
                     contract.received_reward += remaining_reward

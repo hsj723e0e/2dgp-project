@@ -35,10 +35,17 @@ class OrderGenerationTests(unittest.TestCase):
             self.assertEqual(len(order.requirements), 4)
             self.assertTrue(all(quantity == 1 for _, quantity in order.requirements))
 
-    def test_broker_requests_no_equipment(self):
-        order = create_order(1, "npc_broker", random.Random(0))
-        self.assertEqual(order.quantity, 0)
-        self.assertEqual(order.requirements, ())
+    def test_broker_requests_one_or_two_equipment_items_across_all_sale_tiers(self):
+        rng = random.Random(0)
+        seen = set()
+        quantities = set()
+        for identifier in range(200):
+            order = create_order(identifier, "npc_broker", rng)
+            self.assertIn(order.quantity, (1, 2))
+            seen.update(dict(order.requirements))
+            quantities.add(order.quantity)
+        self.assertEqual(seen, set(ALL_EQUIPMENT))
+        self.assertEqual(quantities, {1, 2})
 
 
 class CustomerArrivalTests(unittest.TestCase):

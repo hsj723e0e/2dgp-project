@@ -2,7 +2,7 @@ import random
 import unittest
 
 from game_state import GameState, PERSONAL_IDS, rental_success_probability
-from orders import Order
+from orders import Order, RENTAL_DURATIONS
 
 
 class EquipmentUnitTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class EquipmentUnitTests(unittest.TestCase):
         self.state.current_order = Order(31, "npc_novice", (("eq_drill_01", 1),))
         self.assertTrue(self.state.start_rental(31, (unit.identifier,))[0])
         self.state.rng.random = lambda: 0
-        self.now = 25
+        self.now = RENTAL_DURATIONS["npc_novice"]
         self.state.update_rentals()
         self.assertIs(self.state.available_units("eq_drill_01")[0], unit)
         self.assertEqual(unit.level, 4)
@@ -70,9 +70,9 @@ class EquipmentUnitTests(unittest.TestCase):
         self.state.current_order = Order(41, "npc_novice", (("eq_drill_01", 2),))
         self.assertTrue(self.state.start_rental(41, (first.identifier, second.identifier))[0])
         contract = self.state.rentals[-1]
-        self.assertAlmostEqual(contract.success_probability, .87)
-        second.level = 13
-        self.assertAlmostEqual(contract.success_probability, .87)
+        self.assertAlmostEqual(contract.success_probability, .94)
+        second.level = 5
+        self.assertAlmostEqual(contract.success_probability, .94)
         self.assertAlmostEqual(rental_success_probability((second,)), .98)
 
 
@@ -160,8 +160,8 @@ class FullProgressionTests(unittest.TestCase):
         for identifier in range(101, 107):
             state.current_order = Order(identifier, "npc_expert", (("eq_drill_02", 2),))
             self.assertTrue(state.start_rental(identifier, tuple(unit.identifier for unit in medium))[0])
-            self.assertAlmostEqual(state.rentals[-1].success_probability, .855)
-            now[0] += 30
+            self.assertAlmostEqual(state.rentals[-1].success_probability, .91)
+            now[0] += RENTAL_DURATIONS["npc_expert"]
             state.update_rentals()
         self.assertEqual(state.rewards["item_core"], 12)
         self.assertTrue(state.craft_personal(PERSONAL_IDS[0])[0])
@@ -169,7 +169,7 @@ class FullProgressionTests(unittest.TestCase):
         for identifier in range(107, 110):
             state.current_order = Order(identifier, "npc_novice", (("eq_drill_01", 1),))
             self.assertTrue(state.start_rental(identifier)[0])
-            now[0] += 25
+            now[0] += RENTAL_DURATIONS["npc_novice"]
             state.update_rentals()
         self.assertTrue(state.enhance_personal(PERSONAL_IDS[0])[0])
         self.assertEqual(state.personal_equipment[PERSONAL_IDS[0]], 1)

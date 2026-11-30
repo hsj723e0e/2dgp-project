@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from game_state import GameState, PERSONAL_IDS
-from orders import Order
+from orders import Order, RENTAL_DURATIONS
 
 
 class InventoryTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class InventoryTests(unittest.TestCase):
         self.state.rng.random = Mock(return_value=0)
         self.state.start_rental(51)
         self.state.add_equipment("eq_suit_01", 9)
-        self.now = 25
+        self.now = RENTAL_DURATIONS["npc_novice"]
         self.state.update_rentals()
         contract = self.state.rentals[0]
         self.assertEqual(contract.status, "returning")

@@ -119,18 +119,25 @@ Shift+클릭은 묶음 전체를 옮깁니다.
 
 게시판에는 현재 방문한 손님 1명의 주문이 표시됩니다. 첫 손님은 초보 작업자입니다.
 거래하거나 주문을 거절하면 8초 후 다음 손님이 방문합니다. 미처리 주문은 손님이 기다리는 동안 유지됩니다.
+새로 생성되는 주문은 첫 3분에 초급 장비, 3~8분에 초급·중급 장비, 8분 이후에 모든 판매 장비를 요청합니다.
+첫 안내 손님은 초보 작업자입니다. 이후 방문 확률은 초반 3분에 65 / 20 / 10 / 4 / 1%,
+3분 이후에는 40 / 30 / 15 / 10 / 5%입니다.
+순서는 초보 작업자 / 전문 탐사원 / 우주 관광객 / 정보상 / 수상한 상인입니다.
+초반 예외로 전문 탐사원도 초급 장비를 요청하며, 수상한 상인은 초급 3종을 각각 하나씩 요청합니다.
+초반 이후 수상한 상인은 현재 해금된 장비 중 서로 다른 4종을 요청합니다.
 
 | 손님 | 요청 |
 | --- | --- |
 | 초보 작업자 | 초급 3종에서 총 1~2개, 중복 가능 |
 | 전문 탐사원 | 중급·고급 6종에서 총 1~2개, 중복 가능 |
 | 우주 관광객 | 초급·중급·고급 9종에서 총 4개, 중복 가능 |
-| 수상한 손님 | 초급·중급·고급 9종 중 서로 다른 4종을 각 1개 |
-| 정보상 | 코인으로 다음 시장 사건 정보 구매 |
+| 수상한 상인 | 현재 해금된 장비 중 서로 다른 4종을 각 1개 (첫 3분에는 3종) |
+| 정보상 | 초급·중급·에픽에서 총 1~2개, 중복 가능 (진행 시간에 따라 등급 제한) |
 
 게시판은 요청 장비를 `보급형 우주복 × 2`처럼 표시하고, 아래에 보유 아이템의 사진과 수량을 표시합니다.
 요청하지 않은 보유 아이템은 사진·종류 배지·수량을 흑백으로 표시하고, 보유량이 0인 요청 품목 옆에는 빨간색 `없음!`을 표시합니다.
 오른쪽 보상 영역은 판매·대여 두 칸으로 나누고 코인·칩·코어·상자 이미지와 수량으로 표시합니다.
+우주 관광객은 판매 전용이며 판매 보상과 판매 버튼만 표시합니다. 키보드 2번으로도 대여할 수 없습니다.
 우상단 보유 코인과 대여 현황의 보상에도 같은 코인·아이템 이미지를 사용합니다.
 `1` 판매를 선택하면 ↑ ↓로 요청 항목을 고르고 ← →로 사용할 보유 장비를 선택한 뒤
 Space 또는 선택 확정 버튼으로 판매합니다. `2` 대여를 선택하면 3×3 캐릭터 가방이 열립니다.
@@ -145,8 +152,9 @@ Space 또는 선택 확정 버튼으로 판매합니다. `2` 대여를 선택하
 사건은 소행성 채굴 구역 개방(드릴), 우주정거장 외벽 점검(우주복·산소 장치),
 화물선 운항 중단(중급·고급 장비) 순서입니다.
 
-정보상에게는 `1` 또는 정보 구매 버튼으로 15코인을 지불하고 다음 시장 사건을 확인합니다.
-구매한 정보는 게시판 하단에서 다음 시세 갱신까지 확인할 수 있습니다.
+우주 관광객은 장비 합계 가격의 1.3배로 판매합니다.
+정보상에게도 다른 손님처럼 장비 판매 또는 대여를 선택합니다.
+정보상 대여에 성공하면 60초 동안 모든 판매가가 1.2배가 됩니다.
 
 ## 대여
 
@@ -154,22 +162,33 @@ Space 또는 선택 확정 버튼으로 판매합니다. `2` 대여를 선택하
 메뉴를 닫고 이동하거나 다른 거래를 진행하는 동안에도 대여 시간이 흐릅니다.
 계약 종료 시 성공하면 장비와 보상을 캐릭터 가방으로 받고, 실패하면 대여한 장비를 분실합니다.
 가방이 가득 차면 반납 대기 상태가 되며 빈칸이 생길 때 장비부터 한 개씩 반환합니다.
-장비 반환 후 보상 종류를 넣을 칸이 생기거나 같은 보상 묶음이 이미 있으면 보상을 지급합니다.
+칩·코어는 장비 반환 후 보상 종류를 넣을 칸이 생기거나 같은 보상 묶음이 이미 있으면 지급합니다.
+정보상과 수상한 상인의 효과 보상은 결과 판정 즉시 발동하며, 가방이 가득 차도 장비만 반납 대기합니다.
 반납 대기 중 성공 판정을 다시 하거나 이미 받은 장비·보상을 중복 지급하지 않습니다.
 결과는 자동으로 한 번만 처리됩니다. `Tab` 또는 대여 현황 버튼으로 진행 시간·반납·분실 결과를 확인합니다.
 대여 현황에서 ↑ ↓ 또는 마우스로 계약을 선택할 수 있습니다.
 
 | 손님 | 대여 시간 | 성공 보상 |
 | --- | --- | --- |
-| 초보 작업자 | 25초 | 장비 수량만큼 정밀제어칩 |
-| 전문 탐사원 | 30초 | 장비 수량만큼 고출력 코어 |
-| 우주 관광객 | 35초 | 대여 시작 시 판매가의 60% 코인 |
-| 수상한 손님 | 40초 | 미확인 상자 1개 |
+| 초보 작업자 | 45초 | 장비 수량만큼 정밀제어칩 |
+| 전문 탐사원 | 70초 | 장비 수량 + 고급 장비 수량만큼 고출력 코어 |
+| 우주 관광객 | 대여 불가 | 판매가 1.3배인 판매 전용 손님 |
+| 정보상 | 60초 | 60초 동안 모든 판매가 1.2배 |
+| 수상한 상인 | 80초 | 수상한 상자 1개, 즉시 열어 60초 동안 대여 성공률 100% |
 
-기본 성공률은 85%이며, 개별 장비 선택 화면에서 강화 단계를 반영한 성공률을 미리 확인합니다.
+기본 성공률은 90%이며, 개별 장비 선택 화면에서 강화 단계를 반영한 성공률을 미리 확인합니다.
 계약 시작 시 선택 장비·성공률·보상을 저장하며, 성공 시 같은 장비가 같은 강화 단계로 돌아옵니다.
-진열대에서는 종류별 보관 수량과 가방을 확인하고, 강화 장치에서는 칩·코어·미확인 상자의 보유 수량을 확인합니다.
-미확인 상자의 효과는 기획서에서 미정으로 되어 있습니다.
+진열대에서는 종류별 보관 수량과 가방을 확인합니다.
+수상한 상자의 100% 효과는 대여 시작 시각이 아니라 계약 결과 시각을 기준으로 적용합니다.
+효과를 얻기 전 체결한 계약도 효과 중 결과가 나오면 성공하고, 효과 중 체결해도 만료 후 결과가 나오면 기본 확률로 판정합니다.
+효과가 끝나는 시각부터는 적용하지 않습니다. 처리 프레임이 늦어져도 계약 예정 결과 시각을 사용합니다.
+동시에 결과가 나오는 계약은 상자 보상을 먼저 처리합니다.
+같은 효과를 다시 얻으면 획득 시점부터 60초로 갱신하며, 두 효과는 동시에 적용할 수 있습니다.
+
+발동 시 공방과 행성 화면 상단에 공통 배너를 표시하고 10초 후 숨깁니다.
+수상한 상자는 닫힘 → 열리기 시작 → 반쯤 열림 → 완전 열림의 4프레임을 재생합니다.
+애니메이션과 알림은 조작을 막지 않으며 화면을 닫거나 장비를 반납받아도 효과를 중복 지급하지 않습니다.
+새 게임을 시작하면 효과와 알림을 초기화합니다.
 
 ## 운영 시간과 결과
 
@@ -448,3 +467,25 @@ Use case: stylized-concept. Asset type: a single empty horizontal HUD meter fram
 착용 중인 기본 장비를 보관·판매·대여하면 미니언에서 자동 해제됩니다.
 장비 창은 E / Enter / Esc 또는 닫기로 닫으며 열려 있는 동안 플레이어 이동이 멈춥니다.
 새 게임을 시작하면 미니언 구매 상태와 착용 장비가 초기화됩니다.
+
+## 손님 효과 알림 에셋
+
+기본 내장 ImageGen 도구로 새로 생성했습니다(참조 기반 generate, CLI 미사용).
+게임 코드가 한글 문구와 보상 아이콘을 표시하므로 배너 원본에는 문자를 넣지 않았습니다.
+
+- `asset/ui_customer_effect_banner.png`: 640×128 투명 배너. 금색·청록색 효과 문구를 함께 사용합니다.
+- `asset/ui_suspicious_chest_open.png`: 256×256 투명 시트. 128×128 셀 4개를 위에서부터 행 순서로 재생합니다.
+- `asset/ui_suspicious_chest_open.json`: 프레임 좌표와 5fps, 반복 없음 설정.
+- `customer_effects.py`: 10초 배너, 2.2초 상자 표시, 두 알림 동시 배치.
+
+배너 생성 최종 프롬프트:
+
+```text
+Use case: stylized-concept. A single wide horizontal notification banner frame for a pixel-art sci-fi space workshop game. Dark navy rectangular centre with a large completely EMPTY area for runtime Korean text, pale silver stepped pixel borders, restrained warm brass corner rivets and thin turquoise and gold accent strips. A small square badge recess at left for a runtime icon. Clean chunky pixel art matching industrial space game HUD frames. Approximately 7:1 silhouette, centered on transparent background. No words, no letters, no numbers, no icon in the recess, no scenery, no drop shadow, no extra variants. One complete banner frame, full outline visible.
+```
+
+상자 생성 최종 프롬프트(기존 `item_secret.png`을 외형 참조 이미지로 제공):
+
+```text
+Use case: stylized-concept. Create an exact 2 columns by 2 rows sprite sheet of FOUR sequential opening animation frames of the mystery chest in the supplied reference. The reference defines the same blue-grey sci-fi chest with brass rim and dark teal front panel. Read top left to top right then bottom left to bottom right. Frame 1 fully closed with the golden question mark. Frame 2 lid beginning to lift with a narrow golden light seam. Frame 3 lid halfway open with warm cyan/gold light from inside. Frame 4 lid fully open with a bright contained golden interior and a few small sparkles. Each of the four cells is exactly equal sized, square, with the chest centered at the same scale and its base aligned to the same baseline. Entire chest and lid stay within each cell with transparent margins. True transparent background in all gaps, no grid lines, no labels, no numbering, no captions, no scenery. Crisp chunky pixel art, full sheet square. Do not add additional chests or frames.
+```

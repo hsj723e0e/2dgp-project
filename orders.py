@@ -13,16 +13,18 @@ EXPERT_EQUIPMENT = MEDIUM_EQUIPMENT + ADVANCED_EQUIPMENT
 ALL_EQUIPMENT = BASIC_EQUIPMENT + EXPERT_EQUIPMENT
 CUSTOMER_NAMES = {entry.image: entry.name for entry in CUSTOMERS}
 SALE_PRICES = {
-    "eq_drill_01": 32, "eq_suit_01": 50, "eq_oxygen_01": 38,
-    "eq_drill_02": 46, "eq_suit_02": 70, "eq_oxygen_02": 52,
-    "eq_drill_advanced": 94, "eq_suit_advanced": 138, "eq_oxygen_advanced": 110,
+    "eq_drill_01": 80, "eq_suit_01": 110, "eq_oxygen_01": 90,
+    "eq_drill_02": 200, "eq_suit_02": 280, "eq_oxygen_02": 220,
+    "eq_drill_advanced": 520, "eq_suit_advanced": 720, "eq_oxygen_advanced": 580,
 }
+RENTAL_SUCCESS_RATE = 0.90
+RENTAL_DURATIONS = {"npc_novice": 45, "npc_expert": 70, "npc_mysterious": 80, "npc_broker": 60}
+CUSTOMER_WEIGHTS = {"npc_novice": 40, "npc_expert": 30, "npc_tourist": 15, "npc_broker": 10, "npc_mysterious": 5}
+EARLY_CUSTOMER_WEIGHTS = {"npc_novice": 65, "npc_expert": 20, "npc_tourist": 10, "npc_broker": 4, "npc_mysterious": 1}
+REWARD_NAMES = {"coins": "코인", "item_chip": "정밀제어칩", "item_core": "고출력 코어", "item_secret": "수상한 상자", "sale_boost": "판매가 1.2배 · 60초"}
+
 INFORMATION_PRICE = 15
 MARKET_INTERVAL = 60
-RENTAL_SUCCESS_RATE = 0.85
-RENTAL_DURATIONS = {"npc_novice": 25, "npc_expert": 30, "npc_tourist": 35, "npc_mysterious": 40}
-REWARD_NAMES = {"coins": "코인", "item_chip": "정밀제어칩", "item_core": "고출력 코어", "item_secret": "미확인 상자"}
-
 
 @dataclass(frozen=True)
 class MarketEvent:
@@ -61,18 +63,24 @@ class RentalContract:
     received_reward: int = 0
 
 
-def create_order(identifier, customer, rng):
+def create_order(identifier, customer, rng, equipment_pool=None):
     if customer not in CUSTOMER_NAMES:
         raise ValueError(f"Unknown customer: {customer}")
+    allowed = ALL_EQUIPMENT if equipment_pool is None else tuple(equipment_pool)
     if customer == "npc_broker":
-        requested = []
+        requested = rng.choices(allowed, k=rng.randint(1, 2))
     elif customer in ("npc_novice", "npc_expert"):
-        pool = BASIC_EQUIPMENT if customer == "npc_novice" else EXPERT_EQUIPMENT
+        category = BASIC_EQUIPMENT if customer == "npc_novice" else EXPERT_EQUIPMENT
+        pool = tuple(equipment for equipment in category if equipment in allowed)
+        if not pool:
+            pool = allowed
+        if not pool:
+            raise ValueError('No eligible equipment for this customer')
         requested = rng.choices(pool, k=rng.randint(1, 2))
     elif customer == "npc_tourist":
-        requested = rng.choices(ALL_EQUIPMENT, k=4)
+        requested = rng.choices(allowed, k=4)
     else:
-        requested = rng.sample(ALL_EQUIPMENT, k=4)
+        requested = rng.sample(allowed, k=min(4, len(allowed)))
     counts = Counter(requested)
     requirements = tuple((equipment, counts[equipment]) for equipment in ALL_EQUIPMENT if counts[equipment])
     return Order(identifier, customer, requirements)
