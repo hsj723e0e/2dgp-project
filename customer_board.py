@@ -207,7 +207,8 @@ class CustomerBoard:
         if self.unit_action:
             self.draw_unit_selection()
             return
-        game.text(278, 572, "대여 현황" if self.show_rentals else "주문 게시판", 30)
+        label = ("주문 게시판", "좌측 주문 게시판", "우측 주문 게시판")[state.selected_order_board]
+        game.text(278, 572, "대여 현황" if self.show_rentals else label, 30)
         game.draw_button(CLOSE, "닫기")
         game.draw_button(VIEW_RENTALS, "주문 보기" if self.show_rentals else "대여 현황")
         fill_rect(275, 510, 730, 2, (61, 87, 103))

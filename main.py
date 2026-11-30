@@ -12,6 +12,7 @@ from number_sprites import NumberSprites, is_asset_number
 
 from minion_panel import MinionPanel
 from minion_view import MinionView
+from order_board_view import OrderBoardView
 from inventory_panel import InventoryPanel, MaterialStoragePanel, StoragePanel
 from workbench_panel import WorkbenchPanel
 from customer_board import CustomerBoard
@@ -25,7 +26,7 @@ from exploration import Expedition, PLANETS, SURFACE_ROOM
 from exploration_panel import FlightPanel, SurfaceView, NAV_BUTTON, contains
 from ui import CATEGORY_ICON_ASSETS, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect, load_grayscale_image
 from workshop import (
-    EQUIPMENT, HEIGHT, OBSTACLES, ORDER_SIGN_POSITION, ORDER_SIGN_SIZE,
+    EQUIPMENT, HEIGHT, OBSTACLES, ORDER_SIGN_POSITION, ORDER_SIGN_SIZE, ORDER_BOARD_POSITIONS,
     STATIONS, WALKABLE_ROOM, WIDTH, nearest_station,
 )
 
@@ -108,6 +109,7 @@ class Game:
         self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.customer_board = CustomerBoard(self)
         self.customer_effects = CustomerEffectsView(self, ASSETS)
+        self.order_board_view = OrderBoardView(self)
         self.enhancement_panel = EnhancementPanel(self)
         self.result_screen = SessionResults(self)
         self.expedition = Expedition(self.state)
@@ -172,6 +174,7 @@ class Game:
             if self.active_station.name == "작업대":
                 self.workbench_panel.reset()
             elif self.active_station.name == "주문 게시판":
+                self.state.selected_order_board = next(index for index, pos in enumerate(ORDER_BOARD_POSITIONS) if pos[0] == self.active_station.x)
                 self.customer_board.reset()
             elif self.active_station.name == "강화 장치":
                 self.enhancement_panel.reset()
@@ -203,7 +206,7 @@ class Game:
                     self.customer_board.cancel_selection()
                 elif (self.active_station and self.active_station.name == "주문 게시판"
                       and self.customer_board.unit_action and event.key in (sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE)):
-                    self.customer_board.handle_key(event.key)
+                    self.order_board_view.handle_key(event.key)
                 elif event.key == sdl2.SDLK_ESCAPE:
                     if self.active_station or self.inventory_open:
                         self.close_panel()
@@ -216,7 +219,7 @@ class Game:
                 elif self.active_station and self.active_station.name == "장비 진열대":
                     self.storage_panel.handle_key(event.key)
                 elif self.active_station and self.active_station.name == "주문 게시판":
-                    self.customer_board.handle_key(event.key)
+                    self.order_board_view.handle_key(event.key)
                 elif self.active_station and self.active_station.name == "강화 장치":
                     self.enhancement_panel.handle_key(event.key)
                 elif self.active_station and self.active_station.name == "작업대":
@@ -239,6 +242,9 @@ class Game:
         if self.selected_minion is not None:
             if button == sdl2.SDL_BUTTON_LEFT:
                 self.minion_panel.handle_click(x, y)
+            return
+        if (not self.active_station and not self.inventory_open and not self.navigation_open
+                and button == sdl2.SDL_BUTTON_LEFT and self.order_board_view.click_world(x, y)):
             return
         if (not self.active_station and not self.inventory_open and not self.navigation_open
                 and button == sdl2.SDL_BUTTON_LEFT and self.minion_view.handle_click(x, y)):
@@ -271,7 +277,7 @@ class Game:
             self.workbench_panel.handle_click(x, y)
             return
         if self.active_station.name == "주문 게시판":
-            self.customer_board.handle_click(x, y)
+            self.order_board_view.handle_click(x, y)
             return
         if self.active_station.name == "강화 장치":
             self.enhancement_panel.handle_click(x, y)
@@ -358,6 +364,8 @@ class Game:
     def draw_station_labels(self):
         nearby = nearest_station(self.player)
         for station in STATIONS:
+            if station.name == "주문 게시판":
+                continue
             selected = station is nearby
             width = len(station.name) * 18 + 28
             label_y = station.y + 26
@@ -379,7 +387,7 @@ class Game:
             self.workbench_panel.draw()
             return
         if station.name == "주문 게시판":
-            self.customer_board.draw()
+            self.order_board_view.draw()
             return
         if station.name == "강화 장치":
             self.enhancement_panel.draw()
@@ -446,13 +454,12 @@ class Game:
             return
         self.airlock.draw_world()
         self.draw_shadow()
-        sign_x, sign_y = ORDER_SIGN_POSITION
-        sign_width, sign_height = ORDER_SIGN_SIZE
+        sign_y = ORDER_SIGN_POSITION[1]
         if self.player.y > sign_y:
             self.airlock.draw_player()
-            self.order_sign.draw(sign_x, sign_y + sign_height / 2 - 6, sign_width, sign_height)
+            self.order_board_view.draw_world()
         else:
-            self.order_sign.draw(sign_x, sign_y + sign_height / 2 - 6, sign_width, sign_height)
+            self.order_board_view.draw_world()
             self.airlock.draw_player()
         self.minion_view.draw()
         self.draw_station_labels()
@@ -473,7 +480,9 @@ class Game:
                 controls = "1 판매   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
                 if self.state.current_order and self.state.current_order.customer == "npc_tourist":
                     controls = "1 판매   3 거절   TAB 대여 현황   E / ESC 닫기"
-                if self.customer_board.unit_action == "rent":
+                if self.order_board_view.locked:
+                    controls = "SPACE 게시판 잠금 해제   E / ESC 닫기"
+                elif self.customer_board.unit_action == "rent":
                     controls = "가방 장비 클릭 선택   요구 수량 모두 선택 시 즉시 대여   ESC 취소"
                 elif self.customer_board.unit_action:
                     controls = "↑ ↓ 요청 선택   ← → 장비 선택   SPACE 확정   ESC 취소"

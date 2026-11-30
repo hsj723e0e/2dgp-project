@@ -23,6 +23,7 @@ class MinionUITests(unittest.TestCase):
         self.game.selected_minion = None
         self.game.inventory_open = False
         self.game.navigation_open = False
+        self.game.order_board_view = SimpleNamespace(click_world=Mock(return_value=False))
         self.game.airlock = SimpleNamespace(dialogue=False, busy=False, reset=Mock())
         self.game.active_station = None
         self.game.feedback = ''

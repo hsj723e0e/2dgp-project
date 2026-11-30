@@ -48,6 +48,18 @@ class CustomerEffectsTests(unittest.TestCase):
         self.assertTrue(self.state.sell_order(order.identifier)[0])
         self.assertEqual(self.state.coins, 516)
 
+    def test_sale_effect_applies_to_waiting_orders_on_all_three_boards(self):
+        for index, board in enumerate(self.state.order_boards):
+            board.unlocked = True
+            board.order = Order(index+90, 'npc_novice', (('eq_drill_01', 1),))
+        self.state.add_equipment('eq_drill_01', 3)
+        self.state.activate_customer_effect('sale_boost', 0)
+        for index in range(3):
+            self.state.selected_order_board = index
+            self.assertEqual(self.state.sale_value(self.state.current_order), 96)
+            self.assertTrue(self.state.sell_order(self.state.current_order.identifier)[0])
+        self.assertEqual(self.state.coins, 100+3*96)
+
     def test_sale_effect_stacks_with_tourist_and_expires_at_boundary(self):
         order = Order(91, 'npc_tourist', (('eq_drill_01', 4),))
         self.now = 60

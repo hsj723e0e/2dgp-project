@@ -25,6 +25,7 @@ PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
 INVENTORY_CAPACITY = 9
 CHEST_CAPACITY = 28
+ORDER_BOARD_CORE_COSTS = (0, 5, 10)
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,13 @@ RECIPES = {
     "eq_suit_advanced": Recipe({"mat_02": 6, "mat_03": 4, "item_chip": 1}, 24),
     "eq_oxygen_advanced": Recipe({"mat_02": 4, "mat_03": 4, "item_chip": 1}, 22),
 }
+
+
+@dataclass
+class OrderBoardSlot:
+    unlocked: bool = False
+    order: object = None
+    next_customer_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -124,6 +132,8 @@ class GameState:
         self.sale_boost_until = 0.0
         self.rental_guarantee_windows = []
         self.customer_effect_notices = {}
+        self.order_boards = [OrderBoardSlot(unlocked=index == 0) for index in range(3)]
+        self.selected_order_board = 0
         self.current_order = create_order(1, "npc_novice", self.rng)
         self.next_order_id = 2
         self.next_customer_at = None
@@ -133,6 +143,39 @@ class GameState:
         if starter_equipment:
             for entry in EQUIPMENT[:3]:
                 self.add_equipment(entry.image, 1)
+
+    @property
+    def current_order(self):
+        return self.order_boards[self.selected_order_board].order
+
+    @current_order.setter
+    def current_order(self, value):
+        self.order_boards[self.selected_order_board].order = value
+
+    @property
+    def next_customer_at(self):
+        return self.order_boards[self.selected_order_board].next_customer_at
+
+    @next_customer_at.setter
+    def next_customer_at(self, value):
+        self.order_boards[self.selected_order_board].next_customer_at = value
+
+    def unlock_order_board(self, index):
+        if self.session_over:
+            return False, '운영 시간이 종료되었습니다.'
+        if type(index) is not int or not 0 <= index < len(self.order_boards):
+            return False, '추가 게시판을 선택하세요.'
+        board = self.order_boards[index]
+        if board.unlocked:
+            return False, '이미 해제한 게시판입니다.'
+        cost = ORDER_BOARD_CORE_COSTS[index]
+        if self.rewards['item_core'] < cost:
+            return False, '가방의 고출력 코어가 부족합니다.'
+        self.rewards['item_core'] -= cost
+        board.unlocked = True
+        board.next_customer_at = self.clock()
+        self.update_customers()
+        return True, '추가 주문 게시판을 해제했습니다.'
 
     def buy_minion(self, index):
         if self.session_over:
@@ -517,14 +560,14 @@ class GameState:
             pool = tuple(self.equipment)
         chances = EARLY_CUSTOMER_WEIGHTS if elapsed < 180 else CUSTOMER_WEIGHTS
         weights = tuple(chances[customer] for customer in CUSTOMER_NAMES)
-        if self.current_order is not None or self.next_customer_at is None:
-            return
-        if self.clock() < self.next_customer_at:
-            return
-        customer = self.rng.choices(tuple(CUSTOMER_NAMES), weights=weights, k=1)[0]
-        self.current_order = create_order(self.next_order_id, customer, self.rng, pool)
-        self.next_order_id += 1
-        self.next_customer_at = None
+        for board in self.order_boards:
+            if (not board.unlocked or board.order is not None or board.next_customer_at is None
+                    or self.clock() < board.next_customer_at):
+                continue
+            customer = self.rng.choices(tuple(CUSTOMER_NAMES), weights=weights, k=1)[0]
+            board.order = create_order(self.next_order_id, customer, self.rng, pool)
+            self.next_order_id += 1
+            board.next_customer_at = None
 
     def finish_order(self):
         next_customer_at = self.clock() + CUSTOMER_INTERVAL
@@ -552,6 +595,8 @@ class GameState:
         if self.session_over:
             return False, "운영 시간이 종료되었습니다."
         order = self.current_order
+        if not self.order_boards[self.selected_order_board].unlocked:
+            return False, "먼저 게시판을 잠금 해제하세요."
         if order is None or order.identifier != order_id:
             return False, "이미 처리된 주문입니다."
         if order.quantity == 0:
