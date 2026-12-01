@@ -14,6 +14,14 @@ STATION_CUES = {
     "주문 게시판": "open_board",
 }
 
+CUSTOMER_CUES = {
+    "npc_novice": {"sell": "coin", "rent": "rental_voice", "decline": "decline"},
+    "npc_expert": {"sell": "sell_expert", "rent": "rent_expert", "decline": "decline_expert"},
+    "npc_tourist": {"sell": "sell_tourist", "decline": "decline_tourist"},
+    "npc_mysterious": {"sell": "sell_mysterious", "rent": "rent_mysterious", "decline": "decline_mysterious"},
+    "npc_broker": {"sell": "sell_broker", "rent": "rent_broker", "decline": "decline_broker"},
+}
+
 CUE_VOLUMES = {
     "hover": 30, "select": 41, "close": 40, "open_inventory": 42,
     "open_material": 45, "open_workbench": 45, "open_storage": 45,
@@ -28,6 +36,9 @@ CUE_VOLUMES = {
     "attack_mercury": 57, "attack_jupiter": 54, "attack_saturn": 53,
     "attack_uranus": 56, "attack_neptune": 52, "attack_sun": 58,
     "gas_burst": 48, "ore_explosion": 63,
+    "sell_expert": 54, "sell_tourist": 50, "sell_mysterious": 57, "sell_broker": 52,
+    "rent_expert": 96, "rent_mysterious": 98, "rent_broker": 94,
+    "decline_expert": 77, "decline_tourist": 76, "decline_mysterious": 78, "decline_broker": 78,
 }
 
 FLIGHT_CHANNEL = 0
@@ -37,6 +48,12 @@ def play_cue(game, name):
     audio = getattr(game, "audio", None)
     if audio is not None:
         audio.play(name)
+
+
+def play_customer_cue(game, customer, action):
+    cue = CUSTOMER_CUES.get(customer, {}).get(action)
+    if cue is not None:
+        play_cue(game, cue)
 
 
 class Soundscape:
