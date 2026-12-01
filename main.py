@@ -62,7 +62,7 @@ def load_fonts():
         bold_path = font_path
     return {
         size: p2.load_font(str(bold_path if size >= 18 else font_path), size)
-        for size in (15, 18, 22, 26, 30)
+        for size in (15, 18, 22, 26, 30, 68)
     }
 
 
@@ -610,24 +610,103 @@ class Game:
         self.customer_effects.draw()
 
 
+class StartMenu:
+    PLAY = (510, 315, 770, 374)
+    QUIT = (510, 239, 770, 298)
+
+    def __init__(self, game):
+        self.game = game
+        self.background = p2.load_image(str(ASSETS / "bg_start_menu.png"))
+
+    def handle_events(self, events):
+        for event in events:
+            if event.type == sdl2.SDL_QUIT:
+                self.game.running = False
+                return False
+            if event.type == sdl2.SDL_KEYDOWN:
+                if event.key == sdl2.SDLK_ESCAPE:
+                    self.game.running = False
+                    return False
+                if event.key == sdl2.SDLK_RETURN:
+                    return True
+            if event.type in (sdl2.SDL_MOUSEMOTION, sdl2.SDL_MOUSEBUTTONDOWN):
+                self.game.mouse = (event.x, HEIGHT - event.y)
+            if event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT:
+                if contains(self.PLAY, *self.game.mouse):
+                    return True
+                if contains(self.QUIT, *self.game.mouse):
+                    self.game.running = False
+                    return False
+        return False
+
+    def draw(self):
+        game = self.game
+        p2.clear_canvas()
+        self.background.draw(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT)
+        title = "나만의 우주공방"
+        title_width = ctypes.c_int()
+        sdl2.sdlttf.TTF_SizeUTF8(
+            game.fonts[68].font, title.encode("utf-8"), ctypes.byref(title_width), None
+        )
+        title_x = (WIDTH - title_width.value) / 2
+        game.text(title_x + 3, 517, title, 68, INK)
+        game.text(title_x, 522, title, 68, CREAM)
+        game.draw_button(self.PLAY, "Play")
+        game.draw_button(self.QUIT, "종료")
+
+
+def configure_fullscreen():
+    if sdl2.SDL_SetWindowFullscreen(p2.window, sdl2.SDL_WINDOW_FULLSCREEN_DESKTOP) != 0:
+        raise RuntimeError(f"Could not enter fullscreen: {sdl2.SDL_GetError().decode()}")
+    output_width, output_height = ctypes.c_int(), ctypes.c_int()
+    if sdl2.SDL_GetRendererOutputSize(p2.renderer, ctypes.byref(output_width), ctypes.byref(output_height)) != 0:
+        raise RuntimeError(f"Could not read fullscreen size: {sdl2.SDL_GetError().decode()}")
+    # Keep the game in its existing coordinates while filling the physical display.
+    sdl2.SDL_RenderSetScale(p2.renderer, output_width.value / WIDTH, output_height.value / HEIGHT)
+
+
+def canvas_events():
+    events = p2.get_events()
+    window_width, window_height = ctypes.c_int(), ctypes.c_int()
+    sdl2.SDL_GetWindowSize(p2.window, ctypes.byref(window_width), ctypes.byref(window_height))
+    for event in events:
+        if event.type in (sdl2.SDL_MOUSEMOTION, sdl2.SDL_MOUSEBUTTONDOWN, sdl2.SDL_MOUSEBUTTONUP):
+            event.x = event.x * WIDTH // max(1, window_width.value)
+            event.y = event.y * HEIGHT // max(1, window_height.value)
+    return events
+
+
 def main():
     p2.open_canvas(WIDTH, HEIGHT, sync=True)
-    game = None
+    game = menu = None
     try:
+        configure_fullscreen()
         game = Game()
+        menu = StartMenu(game)
         previous_time = perf_counter()
         while game.running:
             current_time = perf_counter()
             dt = min(current_time - previous_time, 0.05)
             previous_time = current_time
-            game.handle_events(p2.get_events())
-            game.update(dt)
-            game.draw()
-            p2.update_canvas()
+            events = canvas_events()
+            if menu is not None:
+                if menu.handle_events(events):
+                    game.reset_session()
+                    previous_time = perf_counter()
+                    menu = None
+                    game.draw()
+                elif game.running:
+                    menu.draw()
+            else:
+                game.handle_events(events)
+                if game.running:
+                    game.update(dt)
+                    game.draw()
+            if game.running:
+                p2.update_canvas()
     finally:
         # Release textures and fonts while SDL's renderer is still alive.
-        if game is not None:
-            del game
+        del menu, game
         p2.close_canvas()
 
 
