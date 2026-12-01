@@ -9,7 +9,7 @@ The source files were Freesound’s publicly accessible high-quality MP3 preview
 | `close.wav` | [Sci-Fi Mechanical Door by CheatinSloth](https://freesound.org/people/CheatinSloth/sounds/739197/) | Trimmed and level matched; pitch adjusted where useful. |
 | `coin.wav` | [Coins by altfuture](https://freesound.org/people/altfuture/sounds/174629/) | Trimmed and level matched; pitch adjusted where useful. |
 | `craft_hammer.wav` | [Anvil Hit 2 by michorvath](https://freesound.org/people/michorvath/sounds/270588/) | Cropped to an anvil strike. |
-| `decline.wav` | [Paper Tear by RealSquink](https://freesound.org/people/RealSquink/sounds/787409/) | Trimmed and level matched; pitch adjusted where useful. |
+| `decline.wav` | [Oh-disappointed.wav by esperar](https://freesound.org/people/esperar/sounds/170765/) | Short disappointed voice, faded and level matched. |
 | `equip.wav` | [Lab Door Open and Close Industrial Sci-Fi Games by kentspublicdomain](https://freesound.org/people/kentspublicdomain/sounds/799198/), [Normal click by Breviceps](https://freesound.org/people/Breviceps/sounds/448086/) | Mechanical latch excerpt and click. |
 | `flight.wav` | [Sci Fi Drone Engine Loop by steaq](https://freesound.org/people/steaq/sounds/509249/) | Prepared for seamless looping. |
 | `gear_in.wav` | [Metal Plate Hit 1 by loganzsound](https://freesound.org/people/loganzsound/sounds/784152/) | Trimmed and level matched; pitch adjusted where useful. |
