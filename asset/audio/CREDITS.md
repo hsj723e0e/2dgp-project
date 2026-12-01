@@ -26,7 +26,19 @@ The source files were Freesound’s publicly accessible high-quality MP3 preview
 | `open_workbench.wav` | [Low_Hum_UI_Click_38 by SignatureSoundsOrg](https://freesound.org/people/SignatureSoundsOrg/sounds/881019/) | Trimmed and pitch-adjusted interface variant. |
 | `rental_voice.wav` | [BHD-Thank You by balloonhead](https://freesound.org/people/balloonhead/sounds/843448/), [menu_click by jackosnb](https://freesound.org/people/jackosnb/sounds/736912/) | One spoken thanks with quiet radio accents and echo, two seconds. |
 | `select.wav` | [menu_click by jackosnb](https://freesound.org/people/jackosnb/sounds/736912/) | Trimmed and level matched; pitch adjusted where useful. |
-| `surface.wav` | [Generative Wind Gusts Loop by kkenny101](https://freesound.org/people/kkenny101/sounds/871969/) | Excerpt looped with crossfade. |
+| `surface.wav` | [Generative Wind Gusts Loop by kkenny101](https://freesound.org/people/kkenny101/sounds/871969/) | Previous outdoor ambience, used as a fallback when the new music file is unavailable. |
 | `unlock.wav` | [Coins by altfuture](https://freesound.org/people/altfuture/sounds/174629/), [Starry_UI_Click_64 by SignatureSoundsOrg](https://freesound.org/people/SignatureSoundsOrg/sounds/876011/) | Coin and activation layered. |
 | `upgrade_hammer.wav` | [Anvil Hit 2 by michorvath](https://freesound.org/people/michorvath/sounds/270588/) | Three timed strikes from the same source. |
 | `workshop.mp3` | [Space_Station_Moments_66BPM by SignatureSoundsOrg](https://freesound.org/people/SignatureSoundsOrg/sounds/880733/) | Public high-quality preview, looped in-game. |
+| `attack_earth.wav` | [Monster Attack by qubodup](https://freesound.org/people/qubodup/sounds/442957/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_venus.wav` | [Water Squirt by qubodup](https://freesound.org/people/qubodup/sounds/737235/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_mars.wav` | [Monster roar by colorsCrimsonTears](https://freesound.org/people/colorsCrimsonTears/sounds/537883/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_mercury.wav` | [Short-Fireball-Woosh.flac by wjl](https://freesound.org/people/wjl/sounds/267887/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_jupiter.wav` | [ELECTRIC_ZAP_001.wav by JoelAudio](https://freesound.org/people/JoelAudio/sounds/136542/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_saturn.wav` | [Woosh 6 by ihitokage](https://freesound.org/people/ihitokage/sounds/395341/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_uranus.wav` | [Ice Break Crunch Crack Foott 02 by JackMenhorn](https://freesound.org/people/JackMenhorn/sounds/213579/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_neptune.wav` | [Sonar Ping by SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/539957/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `attack_sun.wav` | [Retro video game sfx - Explode by OwlStorm](https://freesound.org/people/OwlStorm/sounds/404754/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `player_attack.wav` | [Fantasy Sword Swing Whoosh (Game SFX) by Assetsmith](https://freesound.org/people/Assetsmith/sounds/876166/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `player_hit.wav` | [Short Sci fi Whoosh and Impact by doudar41](https://freesound.org/people/doudar41/sounds/728520/) | Cropped and level matched for combat, with pitch adjustments where useful. |
+| `surface.mp3` | [Intense Battle Loop.wav by furbyguy](https://freesound.org/people/furbyguy/sounds/331869/) | Battle music loop, played continuously on planetary surfaces. |

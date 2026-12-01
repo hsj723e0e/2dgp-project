@@ -22,6 +22,10 @@ CUE_VOLUMES = {
     "unlock": 56, "coin": 53, "craft_hammer": 54, "upgrade_hammer": 55,
     "rental_voice": 62, "decline": 50, "board_unlock": 58,
     "minion_hello": 62, "equip": 49, "flight": 47,
+    "player_attack": 54, "player_hit": 62,
+    "attack_earth": 56, "attack_venus": 54, "attack_mars": 58,
+    "attack_mercury": 57, "attack_jupiter": 54, "attack_saturn": 53,
+    "attack_uranus": 56, "attack_neptune": 52, "attack_sun": 58,
 }
 
 FLIGHT_CHANNEL = 0
@@ -57,9 +61,9 @@ class Soundscape:
 
     @staticmethod
     def load(directory, name, loader):
-        path = directory / (name + ".wav")
+        path = directory / (name + ".mp3")
         if not path.is_file():
-            path = path.with_suffix(".mp3")
+            path = path.with_suffix(".wav")
         try:
             return loader(str(path))
         except OSError as error:
@@ -79,7 +83,7 @@ class Soundscape:
             mixer.Mix_HaltMusic()
             track = self.ambience.get(scene)
             if track is not None:
-                track.set_volume(32 if scene == "workshop" else 28)
+                track.set_volume(32 if scene == "workshop" else 30)
                 mixer.Mix_FadeInMusic(track.music, -1, 400)
 
         if flying != self.flying:

@@ -235,7 +235,7 @@ class WorkbenchPanel:
                 game.text(left + 211, 343, str(required), 26, GOLD)
         if state.job is None:
             game.text(344, 291, '제작 시간', 18, MUTED)
-            seconds = str(recipe.seconds)
+            seconds = f"{recipe.seconds:g}"
         else:
             job = next(item for item in EQUIPMENT if item.image == state.job.equipment)
             status = '완성 · 가방 공간 대기' if state.ready_to_collect else '제작 중'

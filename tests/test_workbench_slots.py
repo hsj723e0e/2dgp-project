@@ -122,7 +122,7 @@ class WorkbenchSlotTests(unittest.TestCase):
 
     def test_session_end_settles_all_due_jobs_and_refunds_every_slot(self):
         self.prepare()
-        self.state.session_end_at = 10
+        self.state.session_end_at = RECIPES['eq_drill_01'].seconds
         self.state.start_craft('eq_drill_01')
         self.state.select_workbench(1)
         self.state.start_craft('eq_suit_01')

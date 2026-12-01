@@ -1,5 +1,4 @@
 """Workshop window travel and the door-based disembark sequence."""
-import ctypes
 from collections import deque
 from math import hypot
 
@@ -23,6 +22,19 @@ RETURN_WALK_SPEED = 185
 EXIT_BUTTON = (410, 145, 620, 191)
 CANCEL_EXIT = (650, 145, 870, 191)
 
+# Outline of the exposed glass in the original workshop art, in screen coordinates.
+WINDOW_CENTER = (1026, 91)
+WINDOW_GLASS = (
+    (911, 65), (940, 37), (977, 37), (984, 44), (1061, 44), (1068, 37),
+    (1108, 37), (1134, 63), (1134, 116), (1127, 121), (1115, 126),
+    (1109, 136), (1102, 143), (1064, 143), (1057, 136), (989, 136),
+    (981, 144), (937, 144), (911, 121),
+)
+WINDOW_TRIANGLES = tuple(
+    (WINDOW_CENTER, point, WINDOW_GLASS[(i + 1) % len(WINDOW_GLASS)])
+    for i, point in enumerate(WINDOW_GLASS)
+)
+
 
 def contains(bounds, x, y):
     return bounds[0] <= x <= bounds[2] and bounds[1] <= y <= bounds[3]
@@ -31,14 +43,48 @@ def contains(bounds, x, y):
 def window_body(expedition):
     """The departure body recedes before the arrival body approaches."""
     if not expedition.flying:
-        return expedition.planet or PLANETS[2], 480.0
+        return expedition.planet, 480.0 if expedition.planet else 0.0
     progress = max(0, min(1, 1-expedition.flight_remaining/expedition.flight_destination.flight_seconds))
     if progress < 0.5:
         planet, amount = expedition.flight_origin, 1-progress*2
     else:
         planet, amount = expedition.flight_destination, (progress-0.5)*2
     smooth = amount*amount*(3-2*amount)
-    return planet, 480*smooth
+    return planet, 480*smooth if planet is not None else 0.0
+
+
+def clip_polygon_to_rect(points, left, top, right, bottom):
+    for axis, edge, sign in ((0, left, -1), (0, right, 1), (1, top, -1), (1, bottom, 1)):
+        if not points:
+            break
+        previous = points[-1]
+        previous_inside = (previous[axis] - edge) * sign <= 0
+        clipped = []
+        for point in points:
+            inside = (point[axis] - edge) * sign <= 0
+            if inside != previous_inside:
+                t = (edge - previous[axis]) / (point[axis] - previous[axis])
+                clipped.append(tuple(a + (b - a) * t for a, b in zip(previous, point)))
+            if inside:
+                clipped.append(point)
+            previous, previous_inside = point, inside
+        points = clipped
+    return points
+
+
+def draw_window_mesh(polygons, color, image=None, uv=None):
+    vertices = []
+    for points in polygons:
+        for i in range(1, len(points) - 1):
+            for x, y in (points[0], points[i], points[i + 1]):
+                coords = uv(x, y) if uv is not None else (0, 0)
+                vertices.append(sdl2.SDL_Vertex(
+                    sdl2.SDL_FPoint(x, y), color, sdl2.SDL_FPoint(*coords)
+                ))
+    if vertices:
+        data = (sdl2.SDL_Vertex * len(vertices))(*vertices)
+        texture = image.texture if image is not None else None
+        sdl2.SDL_RenderGeometry(p2.renderer, texture, data, len(vertices), None, 0)
 
 
 def door_path(player):
@@ -292,27 +338,27 @@ class Airlock:
             self.game.text(590, 530, '출입문 · 클릭', 15, MUTED)
 
     def draw_window(self):
-        expedition = self.game.expedition
-        planet, size = window_body(expedition)
-        px, py = 1026, 629
-        index = PLANETS.index(planet)
-        previous = sdl2.SDL_Rect()
-        had_clip = sdl2.SDL_RenderIsClipEnabled(p2.renderer)
-        sdl2.SDL_RenderGetClipRect(p2.renderer, ctypes.byref(previous))
-        try:
-            for screen_y in range(38, 144):
-                inset = max(0, 62-screen_y, screen_y-119)
-                left, right = 914+inset, 1138-inset
-                clip = sdl2.SDL_Rect(left, screen_y, right-left, 1)
-                sdl2.SDL_RenderSetClipRect(p2.renderer, ctypes.byref(clip))
-                fill_rect(left, 720-screen_y-1, right-left, 1, (4, 14, 36))
-                if size >= 1:
-                    self.planets.draw_frame(index, px, py, size/self.planets.frames[index]['frame']['w'])
-        finally:
-            sdl2.SDL_RenderSetClipRect(p2.renderer, ctypes.byref(previous) if had_clip else None)
+        # One opaque polygon covers the Earth baked into the room art. Scanline
+        # clips can leave gaps on fractional fullscreen scales.
+        draw_window_mesh(WINDOW_TRIANGLES, sdl2.SDL_Color(4, 14, 36, 255))
         for x, y in ((956, 659), (975, 629), (1098, 670), (929, 619), (1000, 650)):
-            if hypot(x-px,y-py) > size*.44:
-                fill_rect(x, y, 2, 2, (156, 207, 239))
+            fill_rect(x, y, 2, 2, (156, 207, 239))
+        planet, size = window_body(self.game.expedition)
+        if planet is None or size < 1:
+            return
+
+        frame = self.planets.frames[PLANETS.index(planet)]['frame']
+        image = self.planets.image
+        left, top = (coordinate - size / 2 for coordinate in WINDOW_CENTER)
+        visible = (clip_polygon_to_rect(points, left, top, left + size, top + size)
+                   for points in WINDOW_TRIANGLES)
+
+        def uv(x, y):
+            u = frame['x'] + 0.5 + (x - left) / size * (frame['w'] - 1)
+            v = frame['y'] + 0.5 + (y - top) / size * (frame['h'] - 1)
+            return u / image.w, v / image.h
+
+        draw_window_mesh(visible, sdl2.SDL_Color(255, 255, 255, 255), image, uv)
 
     def draw_dialogue(self):
         if not self.dialogue:

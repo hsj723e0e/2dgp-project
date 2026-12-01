@@ -112,7 +112,7 @@ class Expedition:
         self.planet = None
         self.arrival_at = None
         self.flight_destination = None
-        self.flight_origin = PLANETS[2]
+        self.flight_origin = None
         self.loadout = {}
         self.active_loadout = {}
         self.outside = False
@@ -135,6 +135,7 @@ class Expedition:
         self.surface_time = 0.0
         self.attack_ready_at = 0.0
         self.attack_started_at = None
+        self.combat_cues = []
         self.attack_angle = 0.0
         self.attack_target = None
         self.attack_hit = False
@@ -190,7 +191,7 @@ class Expedition:
         allowed, reason = self.launch_status()
         if not allowed:
             return False, reason
-        self.flight_origin = self.planet or PLANETS[2]
+        self.flight_origin = self.planet
         self.flight_destination = self.destination
         self.arrival_at = self.state.clock() + self.destination.flight_seconds
         self.planet = None
@@ -264,6 +265,7 @@ class Expedition:
         self.mining_node = None
         self.earned.clear()
         self.effects.clear()
+        self.combat_cues.clear()
         self.ensure_resources(self.planet)
         self.update_resources()
         self.nodes = self.planet_resources[self.planet]
@@ -344,6 +346,7 @@ class Expedition:
         if not self.outside or self.state.session_over or self.surface_time < self.attack_ready_at:
             return False
         self.attack_ready_at = self.surface_time + 0.4
+        self.combat_cues.append("player_attack")
         self.attack_started_at = self.surface_time
         self.attack_hit = False
         self.mining_node = None
@@ -366,6 +369,7 @@ class Expedition:
             alien = self.attack_target
             if alien is not None and alien.health > 0 and hypot(alien.x-player.x, alien.y-player.y) <= 115:
                 alien.health -= 25 * self.drill_power
+                self.combat_cues.append("player_hit")
                 alien.alert_until = self.surface_time + 8
                 self.effects.append(SurfaceEffect('hit-spark', alien.x-20, alien.y+24,
                                                   self.surface_time, 0.55))
@@ -463,6 +467,7 @@ class Expedition:
                 age = self.surface_time - alien.attack_started_at
                 if age >= 0.34 and not alien.hit_applied:
                     alien.hit_applied = True
+                    self.combat_cues.append("attack_earth")
                     target_x, target_y = alien.attack_target
                     effect_x = target_x + (45 if alien.facing_left else -45)
                     self.effects.append(SurfaceEffect('claw-swipe', effect_x, target_y + 30,

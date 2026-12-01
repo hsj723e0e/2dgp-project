@@ -1,5 +1,4 @@
 """Personal gear recipe slots and explicit selection of consumed equipment."""
-from math import ceil
 from gear_balance import MAX_ENHANCEMENT, enhancement_cost, performance
 from soundscape import play_cue
 from inventory_panel import draw_grid, slot_bounds
@@ -166,8 +165,8 @@ class PersonalForge:
         job = state.personal_jobs.get(self.equipment)
         remaining = max(0, job.ready_at-state.effective_time) if job else PERSONAL_CRAFT_SECONDS
         game.text(340, 202, '제작 시간', 18, MUTED)
-        game.text(452, 202, str(ceil(remaining)), 26, GOLD)
-        game.text(494, 202, '초', 18, MUTED)
+        game.text(452, 202, f"{remaining:.1f}" if job else f"{remaining:g}", 26, GOLD)
+        game.text(527, 202, '초', 18, MUTED)
         available, reason = self.status()
         label = '가방 공간 대기' if job and remaining == 0 else '제작 중' if job else '최상급 장비 제작'
         game.draw_button(ACTION, label, available and job is None)

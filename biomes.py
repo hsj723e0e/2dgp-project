@@ -113,6 +113,7 @@ def step_enemies(exp, player, dt):
             age=now-alien.attack_started_at
             if age>=alien.windup and not alien.hit_applied:
                 alien.hit_applied=True
+                exp.combat_cues.append("attack_" + alien.species)
                 tx,ty=alien.attack_target
                 angle=atan2(ty-alien.y,tx-alien.x)
                 damage=30 if alien.species=='sun' else 13+profile.tier*4

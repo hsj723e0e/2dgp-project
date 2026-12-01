@@ -21,6 +21,44 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_flight()
         self.assertTrue(self.expedition.leave_ship(self.player)[0])
 
+    def test_attack_cues_are_distinct_and_fire_once_on_release_for_each_planet(self):
+        from soundscape import CUE_VOLUMES
+
+        for planet in PLANETS:
+            with self.subTest(planet=planet.image):
+                expedition = Expedition(self.state)
+                expedition.destination = expedition.planet = planet
+                for item in self.state.inventory_items():
+                    expedition.choose_gear(item)
+                self.assertTrue(expedition.leave_ship(self.player)[0])
+                alien = expedition.aliens[0]
+                expedition.aliens = [alien]
+                alien.attack_started_at = expedition.surface_time
+                alien.attack_target = (self.player.x, self.player.y)
+                expedition.update_surface(self.player, alien.windup / 2)
+                self.assertEqual(expedition.combat_cues, [])
+                expedition.update_surface(self.player, alien.windup / 2 + 0.10)
+                cue = f"attack_{planet.image}"
+                self.assertIn(cue, CUE_VOLUMES)
+                self.assertEqual(expedition.combat_cues, [cue])
+
+    def test_player_swing_and_hit_are_separate_and_a_miss_has_no_hit_sound(self):
+        self.land()
+        expedition = self.expedition
+        expedition.aliens = []
+        self.assertTrue(expedition.attack(self.player))
+        self.assertFalse(expedition.attack(self.player))
+        expedition.update_surface(self.player, .41)
+        self.assertEqual(expedition.combat_cues, ["player_attack"])
+
+        alien = Alien(self.player.x + 90, self.player.y)
+        expedition.aliens = [alien]
+        self.assertTrue(expedition.attack(self.player))
+        expedition.update_surface(self.player, .20)
+        self.assertEqual(expedition.combat_cues, ["player_attack", "player_attack", "player_hit"])
+        expedition.update_surface(self.player, .20)
+        self.assertEqual(expedition.combat_cues.count("player_hit"), 1)
+
     def test_reentering_ship_does_not_reset_depleted_or_partial_deposits(self):
         self.land()
         original = self.expedition.nodes

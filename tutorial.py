@@ -64,12 +64,12 @@ LESSONS = {
     Step.STORE_MATERIAL: ("재료 보관대", 1, "오른쪽 가방에서 방금 꺼낸 재료를 클릭해 다시 보관하세요."),
     Step.GET_INGREDIENTS: ("재료 보관대", 1, "재활용 부품 2개와 전자회로 1개를 꺼내세요."),
     Step.UNLOCK: ("작업대", 2, "작업대에서 E를 누르고 첫 작업대를 100코인으로 해제하세요."),
-    Step.CRAFT: ("작업대", 2, "고철 드릴 선택 → 필요 재료 클릭 → 제작 · 10초 뒤 가방으로 들어옵니다."),
+    Step.CRAFT: ("작업대", 2, f"고철 드릴 선택 → 필요 재료 클릭 → 제작 · {RECIPES[DRILL].seconds:g}초 뒤 자동 회수."),
     Step.STORE_GEAR: ("장비 진열대", 3, "장비 진열대에서 가방의 장비를 클릭해 보관하세요."),
     Step.TAKE_GEAR: ("장비 진열대", 3, "공용 장비 보관함에 넣은 장비를 클릭해 가방으로 꺼내세요."),
     Step.ENHANCE: ("강화 장치", 4, "강화 장치에서 기본 장비를 골라 +1로 강화하세요."),
     Step.RENT: ("주문 게시판", 5, "중앙 게시판에서 대여하기 → 가방의 고철 드릴을 클릭하세요."),
-    Step.EQUIP: ("탐사 장비 착용", 6, "시설을 닫고 빈 곳에서 E · 가방의 드릴, 우주복, 산소 장치를 클릭하세요."),
+    Step.EQUIP: ("탐사 장비 착용", 6, "R로 인벤토리를 열고 드릴, 우주복, 산소 장치를 클릭하세요."),
     Step.CHOOSE_EARTH: ("행성 항로", 7, "인벤토리를 닫고 우측 상단 행성 항로를 열어 지구를 클릭하세요."),
     Step.LAUNCH: ("행성 항로", 7, "지구가 선택됐습니다. 왼쪽 아래 비행 시작을 클릭하세요."),
     Step.FLYING: ("지구로 이동", 7, "우주선이 지구로 이동 중입니다. 도착하면 중앙 출입문을 이용하세요."),
@@ -90,6 +90,9 @@ class WorkshopTutorial:
         self.stored_gear_id = None
         self.earth_resources_before = 0
         self.state.current_order = None
+
+    def finish(self):
+        self.step = Step.COMPLETE
 
     @property
     def complete(self):
@@ -125,11 +128,11 @@ class WorkshopTutorial:
         if self.step != Step.MINION:
             return False
         if event.type == sdl2.SDL_KEYDOWN and event.key == sdl2.SDLK_RETURN:
-            self.step = Step.COMPLETE
+            self.finish()
             return True
         if (event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT
                 and contains(FINISH_BUTTON, event.x, height - event.y)):
-            self.step = Step.COMPLETE
+            self.finish()
             return True
         return False
 
@@ -330,7 +333,7 @@ class WorkshopTutorial:
         elif self.step == Step.EXIT_SHIP and game.airlock.dialogue:
             instruction = "빛나는 나가기 버튼을 클릭하면 지구에 내립니다."
         elif game.expedition.outside and game.inventory_open:
-            instruction = "Esc를 눌러 가방을 닫고 탐사를 계속하세요."
+            instruction = "R 또는 Esc로 가방을 닫고 탐사를 계속하세요."
         # Stay outside the panel headers in the workshop and the oxygen HUD on planets.
         bottom = 72 if game.expedition.outside else 649
         fill_rect(300, bottom, 731, 68, (63, 108, 119))
@@ -342,7 +345,7 @@ class WorkshopTutorial:
             game.draw_button(FINISH_BUTTON, "운영 시작")
             draw_glint(FINISH_BUTTON, pulse)
         else:
-            game.tutorial_fonts[18].draw(866, bottom + 49, "F5 다시 시작", MUTED)
+            game.tutorial_fonts[18].draw(740, bottom + 49, "F5 다시 시작   F9 건너뛰기", MUTED)
 
 
 def draw_glint(bounds, pulse):

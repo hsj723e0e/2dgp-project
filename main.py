@@ -27,7 +27,7 @@ from game_state import GameState, RECIPES, SESSION_DURATION
 from player import Player
 from exploration import Expedition, PLANETS, SURFACE_ROOM
 from exploration_panel import FlightPanel, SurfaceView, NAV_BUTTON, contains
-from ui import CATEGORY_ICON_ASSETS, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect, load_grayscale_image
+from ui import CATEGORY_ICON_ASSETS, CONTROL_BAR, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect, load_grayscale_image
 from workshop import (
     EQUIPMENT, HEIGHT, OBSTACLES, ORDER_SIGN_POSITION, ORDER_SIGN_SIZE, ORDER_BOARD_POSITIONS,
     STATIONS, WALKABLE_ROOM, WIDTH, nearest_station,
@@ -210,16 +210,21 @@ class Game:
         self.feedback = ""
 
     def interact(self):
-        if self.active_station or self.inventory_open or self.selected_minion is not None:
+        if self.inventory_open:
+            return
+        if self.active_station or self.selected_minion is not None:
             self.close_panel()
             return
         station = nearest_station(self.player)
         if station is not None:
-            if not self.tutorial or self.tutorial.allows_station(station):
-                self.open_station(station)
-                return
-            if not self.tutorial.equipping:
-                return
+            self.open_station(station)
+
+    def toggle_inventory(self):
+        if self.inventory_open:
+            self.close_panel()
+            return
+        if self.active_station or self.selected_minion is not None:
+            self.close_panel()
         self.inventory_open = True
         play_cue(self, "open_inventory")
         self.player.moving = False
@@ -256,6 +261,9 @@ class Game:
             now = self.state.clock()
             self.state.session_started_at = now
             self.state.session_end_at = now + SESSION_DURATION
+            board = self.state.order_boards[0]
+            if board.order is None and board.next_customer_at is None:
+                board.next_customer_at = now
             self.tutorial = None
             self.expedition.announce("튜토리얼 완료 · 공방 운영을 시작합니다.")
 
@@ -271,6 +279,12 @@ class Game:
                     if event.key == sdl2.SDLK_F5:
                         self.reset_session(tutorial=True)
                         break
+                    if event.key == sdl2.SDLK_F9:
+                        if not self.state.workbench_slots[0].unlocked:
+                            self.state.unlock_workbench(0)
+                        self.tutorial.finish()
+                        self.update_tutorial()
+                        continue
                     if event.key == sdl2.SDLK_F10:
                         continue
             if event.type == sdl2.SDL_QUIT:
@@ -281,6 +295,8 @@ class Game:
                 self.airlock.handle_event(event)
             elif self.expedition.outside:
                 self.surface_view.handle_event(event)
+            elif event.type == sdl2.SDL_KEYDOWN and event.key == sdl2.SDLK_r and not self.navigation_open:
+                self.toggle_inventory()
             elif self.selected_minion is not None:
                 if event.type == sdl2.SDL_KEYDOWN and event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE):
                     self.close_panel()
@@ -405,7 +421,13 @@ class Game:
         self.text((left + right - text_width.value) / 2, (bottom + top) / 2 + 1, label, 18, INK)
 
     def sync_audio(self):
-        self.audio.sync("surface" if self.expedition.outside else "workshop", self.expedition.flying)
+        expedition = self.expedition
+        self.audio.sync("surface" if expedition.outside else "workshop", expedition.flying)
+        if expedition.outside:
+            # Several monsters can release the same attack on a single frame.
+            for cue in dict.fromkeys(expedition.combat_cues):
+                self.audio.play(cue)
+        expedition.combat_cues.clear()
 
     def update(self, dt):
         self.state.update_minion_dispatches()
@@ -614,9 +636,9 @@ class Game:
         self.draw_station_labels()
         fill_rect(18, 665, 282, 39, INK, 225)
         self.text(34, 686, "나만의 우주공방", 22)
-        fill_rect(0, 0, WIDTH, 44, INK, 235)
+        fill_rect(0, -1, WIDTH + 1, 45, CONTROL_BAR)
         if self.inventory_open:
-            self.text(28, 23, "E / ENTER / ESC  인벤토리 닫기", 15, MUTED)
+            self.text(28, 23, "R / ESC  인벤토리 닫기", 15, CREAM)
         elif self.active_station:
             controls = "↑ ↓ / W S 선택   E / ESC 닫기"
             if self.active_station.name == "장비 진열대":
@@ -644,7 +666,12 @@ class Game:
             self.text(28, 23, controls, 15, MUTED)
             self.text(1002, 23, "ESC  시설 닫기", 15, MUTED)
         else:
-            self.text(28, 23, "WASD / 방향키 이동    E 인벤토리 / 시설 이용", 15, MUTED)
+            self.text(28, 23, "WASD / 방향키", 15, CREAM)
+            self.text(149, 23, "이동", 15, MUTED)
+            self.text(211, 23, "R", 18, CYAN)
+            self.text(233, 23, "인벤토리", 15, MUTED)
+            self.text(328, 23, "E", 18, GOLD)
+            self.text(351, 23, "시설 이용", 15, MUTED)
             exit_label = "ESC  메뉴로" if self.tutorial else "ESC  공방 나가기"
             self.text(1002, 23, exit_label, 15, MUTED)
         nearby = nearest_station(self.player)

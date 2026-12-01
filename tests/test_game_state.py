@@ -66,7 +66,7 @@ class CraftingTests(unittest.TestCase):
         job = self.state.job
         materials = self.state.materials.copy()
         self.assertFalse(self.state.start_craft("eq_suit_01")[0])
-        self.now += 10
+        self.now = job.ready_at
         self.assertFalse(self.state.start_craft("eq_suit_01")[0])
         self.assertEqual(self.state.job, job)
         self.assertEqual(self.state.materials, materials)
@@ -75,10 +75,10 @@ class CraftingTests(unittest.TestCase):
 
     def test_completion_boundary_and_no_automatic_inventory_addition(self):
         self.state.start_craft("eq_drill_01")
-        self.now = 109.999
+        self.now = self.state.job.ready_at - .001
         self.assertFalse(self.state.ready_to_collect)
         self.assertFalse(self.state.collect()[0])
-        self.now = 110
+        self.now = self.state.job.ready_at
         self.assertEqual(self.state.remaining, 0)
         self.assertTrue(self.state.ready_to_collect)
         self.assertEqual(sum(self.state.equipment.values()), 0)
@@ -90,10 +90,10 @@ class CraftingTests(unittest.TestCase):
 
     def test_automatic_collection_at_completion_boundary_is_idempotent(self):
         self.state.start_craft("eq_drill_01")
-        self.now = 109.999
+        self.now = self.state.job.ready_at - .001
         self.assertIsNone(self.state.update_crafting())
         self.assertEqual(self.state.equipment["eq_drill_01"], 0)
-        self.now = 110
+        self.now = self.state.job.ready_at
         self.assertEqual(self.state.update_crafting(), "eq_drill_01")
         self.assertEqual(self.state.equipment["eq_drill_01"], 1)
         self.assertEqual(len(self.state.available_units("eq_drill_01")), 1)
@@ -103,7 +103,8 @@ class CraftingTests(unittest.TestCase):
         self.assertTrue(self.state.start_craft("eq_suit_01")[0])
 
     def test_delayed_frame_collects_only_jobs_due_by_session_end(self):
-        for duration, expected in ((10, 1), (9, 0)):
+        seconds = RECIPES["eq_drill_01"].seconds
+        for duration, expected in ((seconds, 1), (seconds - .001, 0)):
             with self.subTest(duration=duration):
                 now = [0.0]
                 state = GameState(clock=lambda: now[0], session_duration=duration)

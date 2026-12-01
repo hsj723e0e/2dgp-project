@@ -14,7 +14,7 @@ from surface_assets import ORE_ROWS
 from biomes import BIOMES
 from enemy_vfx import draw_enemy_vfx
 from inventory_panel import ITEM_NAMES
-from ui import CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
+from ui import CONTROL_BAR, CREAM, CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
 
 
 NAV_BUTTON = (1020, 578, 1240, 618)
@@ -183,18 +183,15 @@ class SurfaceView:
         if event.type == sdl2.SDL_MOUSEMOTION:
             game.mouse = event.x, 720-event.y
         elif event.type == sdl2.SDL_KEYDOWN:
-            if event.key == sdl2.SDLK_i:
-                game.inventory_open = not game.inventory_open
+            if event.key == sdl2.SDLK_r:
+                game.toggle_inventory()
             elif event.key == sdl2.SDLK_ESCAPE:
                 if game.inventory_open:
-                    game.inventory_open = False
+                    game.toggle_inventory()
                 else:
                     expedition.announce('착륙선 입구로 돌아와 E키로 탑승하세요.')
-            elif event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN):
-                if game.inventory_open:
-                    game.inventory_open = False
-                else:
-                    game.airlock.begin_return()
+            elif event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN) and not game.inventory_open:
+                game.airlock.begin_return()
             elif event.key == sdl2.SDLK_SPACE and not game.inventory_open:
                 expedition.attack(game.player)
             elif event.key == sdl2.SDLK_F10:
@@ -204,7 +201,7 @@ class SurfaceView:
             if game.inventory_open:
                 game.inventory_panel.handle_click(*game.mouse)
             elif contains(OUTSIDE_BAG, *game.mouse):
-                game.inventory_open = True
+                game.toggle_inventory()
             else:
                 expedition.attack(game.player)
 
@@ -368,10 +365,12 @@ class SurfaceView:
         game.text(555, 681, expedition.planet.name+' 탐사', 26)
         fill_rect(460,632,570,26,INK,220)
         game.text(470, 645, BIOMES[expedition.planet.image].hint, 15, GOLD)
-        game.draw_button(OUTSIDE_BAG, '인벤토리 · I')
+        game.draw_button(OUTSIDE_BAG, '인벤토리 · R')
         self.draw_minimap()
-        fill_rect(0, 0, 1280, 65, INK, 240)
-        game.text(24, 24, 'WASD 이동   E 길게 채집   SPACE / 좌클릭 전투   I 가방', 15, MUTED)
+        fill_rect(0, -1, 1281, 66, CONTROL_BAR)
+        controls = ('R / ESC  인벤토리 닫기' if game.inventory_open
+                    else 'WASD 이동   E 길게 채집   SPACE / 좌클릭 전투   R 인벤토리')
+        game.text(24, 24, controls, 15, CREAM)
         for index, image in enumerate(expedition.planet.resources + ((expedition.planet.rare_resource,) if expedition.planet.rare_resource else ())):
             x = 650+index*125
             draw_item_icon(game, image, x, 32, 42, 42)

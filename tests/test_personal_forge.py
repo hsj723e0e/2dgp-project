@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from game_state import GameState, PERSONAL_IDS
+from game_state import GameState, PERSONAL_CRAFT_SECONDS, PERSONAL_IDS
 from enhancement_panel import EnhancementPanel, MODES
 from personal_forge import ingredient_bounds, BAG_ORIGIN
 from inventory_panel import slot_bounds
@@ -44,10 +44,10 @@ class PersonalForgeTests(unittest.TestCase):
         self.assertEqual(self.state.available_units('eq_drill_01'),(first,))
         self.assertEqual(self.state.rewards['item_core'],6)
         self.assertIsNone(self.state.personal_equipment[self.equipment])
-        self.now=19.999
+        self.now = PERSONAL_CRAFT_SECONDS - .001
         self.state.update_crafting()
         self.assertIsNone(self.state.personal_equipment[self.equipment])
-        self.now=20
+        self.now = PERSONAL_CRAFT_SECONDS
         self.state.update_crafting()
         self.assertEqual(self.state.personal_equipment[self.equipment],0)
         self.state.update_crafting()
@@ -87,7 +87,7 @@ class PersonalForgeTests(unittest.TestCase):
         self.assertEqual(self.state.rewards['item_core'],12)
 
     def test_deadline_completes_only_jobs_due_before_session_end(self):
-        self.now=self.state.session_end_at-10
+        self.now = self.state.session_end_at - PERSONAL_CRAFT_SECONDS / 2
         self.assertTrue(self.state.craft_personal(self.equipment)[0])
         self.now=self.state.session_end_at+100
         self.state.finish_session()

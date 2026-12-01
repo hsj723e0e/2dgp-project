@@ -20,7 +20,7 @@ from gear_balance import MAX_ENHANCEMENT, gear_stat, enhancement_cost, PERSONAL_
 MATERIAL_PRICES = {"mat_01": 8, "mat_02": 12, "mat_03": 4}
 CUSTOMER_INTERVAL = 8
 PERSONAL_CORE_COST = 6
-PERSONAL_CRAFT_SECONDS = 20
+PERSONAL_CRAFT_SECONDS = 5.5
 PERSONAL_CHIP_COST = 1
 PERSONAL_IDS = tuple(entry.image for entry in PERSONAL_EQUIPMENT[:3])
 SESSION_DURATION = 20 * 60
@@ -36,16 +36,17 @@ class Recipe:
     seconds: float
 
 
+# The old 10–30 second crafting times map linearly to 1–10 seconds.
 RECIPES = {
-    "eq_drill_01": Recipe({"mat_01": 2, "mat_03": 1}, 10),
-    "eq_suit_01": Recipe({"mat_01": 3, "mat_03": 2}, 12),
-    "eq_oxygen_01": Recipe({"mat_01": 2, "mat_03": 2}, 10),
-    "eq_drill_02": Recipe({"mat_02": 2, "mat_03": 1}, 14),
-    "eq_suit_02": Recipe({"mat_02": 3, "mat_03": 2}, 16),
-    "eq_oxygen_02": Recipe({"mat_02": 2, "mat_03": 2}, 14),
-    "eq_drill_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 2}, 24),
-    "eq_suit_advanced": Recipe({"mat_01": 3, "mat_02": 4, "mat_03": 3}, 30),
-    "eq_oxygen_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 3}, 26),
+    "eq_drill_01": Recipe({"mat_01": 2, "mat_03": 1}, 1),
+    "eq_suit_01": Recipe({"mat_01": 3, "mat_03": 2}, 1.9),
+    "eq_oxygen_01": Recipe({"mat_01": 2, "mat_03": 2}, 1),
+    "eq_drill_02": Recipe({"mat_02": 2, "mat_03": 1}, 2.8),
+    "eq_suit_02": Recipe({"mat_02": 3, "mat_03": 2}, 3.7),
+    "eq_oxygen_02": Recipe({"mat_02": 2, "mat_03": 2}, 2.8),
+    "eq_drill_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 2}, 7.3),
+    "eq_suit_advanced": Recipe({"mat_01": 3, "mat_02": 4, "mat_03": 3}, 10),
+    "eq_oxygen_advanced": Recipe({"mat_01": 2, "mat_02": 3, "mat_03": 3}, 8.2),
 }
 
 
@@ -670,7 +671,7 @@ class GameState:
         self.take_units(self.order_units(order, unit_ids))
         self.rewards["item_core"] -= PERSONAL_CORE_COST
         self.personal_jobs[equipment] = CraftJob(equipment, self.clock()+PERSONAL_CRAFT_SECONDS)
-        return True, "개인 최상급 장비 제작을 시작했습니다. · 20초"
+        return True, f"개인 최상급 장비 제작을 시작했습니다. · {PERSONAL_CRAFT_SECONDS:g}초"
 
     def update_personal_crafting(self):
         if self.result is not None:
