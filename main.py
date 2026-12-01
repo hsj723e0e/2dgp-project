@@ -423,10 +423,10 @@ class Game:
     def sync_audio(self):
         expedition = self.expedition
         self.audio.sync("surface" if expedition.outside else "workshop", expedition.flying)
-        if expedition.outside:
-            # Several monsters can release the same attack on a single frame.
-            for cue in dict.fromkeys(expedition.combat_cues):
-                self.audio.play(cue)
+        # Simultaneous attacks and hazards should not stack identical WAVs.
+        # Keep the cue if the same event caused an emergency return this frame.
+        for cue in dict.fromkeys(expedition.combat_cues):
+            self.audio.play(cue)
         expedition.combat_cues.clear()
 
     def update(self, dt):

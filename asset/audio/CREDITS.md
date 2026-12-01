@@ -42,3 +42,5 @@ The source files were Freesound’s publicly accessible high-quality MP3 preview
 | `player_attack.wav` | [Fantasy Sword Swing Whoosh (Game SFX) by Assetsmith](https://freesound.org/people/Assetsmith/sounds/876166/) | Cropped and level matched for combat, with pitch adjustments where useful. |
 | `player_hit.wav` | [Short Sci fi Whoosh and Impact by doudar41](https://freesound.org/people/doudar41/sounds/728520/) | Cropped and level matched for combat, with pitch adjustments where useful. |
 | `surface.mp3` | [Intense Battle Loop.wav by furbyguy](https://freesound.org/people/furbyguy/sounds/331869/) | Battle music loop, played continuously on planetary surfaces. |
+| `gas_burst.wav` | [Steam/hiss by wubitog](https://freesound.org/people/wubitog/sounds/234782/) | Steam hiss, trimmed and faded to match one gas burst. |
+| `ore_explosion.wav` | [Explosion, Short, Impact, Break gravel, reverb by julianmateo_](https://freesound.org/people/julianmateo_/sounds/522696/) | Explosion and breaking gravel, trimmed and level matched. |

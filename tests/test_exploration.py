@@ -280,13 +280,15 @@ class ExplorationTests(unittest.TestCase):
         self.expedition.update_surface(self.player,0.5)
         self.assertEqual(self.expedition.gas_phase(0),'warning')
         self.assertEqual(self.expedition.health,100)
-        self.expedition.surface_time=8.1
+        self.assertNotIn("gas_burst", self.expedition.combat_cues)
+        self.expedition.surface_time=7.95
         self.expedition.update_surface(self.player,0.5)
         self.assertLess(self.expedition.health,100)
         health=self.expedition.health
         self.player.x,self.player.y=285,320
         self.expedition.update_surface(self.player,0.2)
         self.assertEqual(self.expedition.health,health)
+        self.assertEqual(self.expedition.combat_cues.count("gas_burst"), 1)
 
     def test_crystal_warns_then_explodes_once_after_retreat(self):
         self.land()
@@ -295,11 +297,14 @@ class ExplorationTests(unittest.TestCase):
         self.player.x,self.player.y=node.x,node.y-65
         self.expedition.update_surface(self.player,2.1,mining=True)
         self.assertIsNotNone(node.explosion_at)
+        self.assertNotIn("ore_explosion", self.expedition.combat_cues)
         self.player.x,self.player.y=285,320
         self.expedition.update_surface(self.player,1.6)
         self.assertEqual(node.remaining,0)
         self.assertEqual(self.expedition.health,100)
         self.assertIsNone(node.explosion_at)
+        self.expedition.update_surface(self.player, .5)
+        self.assertEqual(self.expedition.combat_cues.count("ore_explosion"), 1)
 
     def test_crystal_explosion_hurts_if_player_stays(self):
         self.land()

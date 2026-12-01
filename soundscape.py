@@ -26,6 +26,7 @@ CUE_VOLUMES = {
     "attack_earth": 56, "attack_venus": 54, "attack_mars": 58,
     "attack_mercury": 57, "attack_jupiter": 54, "attack_saturn": 53,
     "attack_uranus": 56, "attack_neptune": 52, "attack_sun": 58,
+    "gas_burst": 48, "ore_explosion": 63,
 }
 
 FLIGHT_CHANNEL = 0

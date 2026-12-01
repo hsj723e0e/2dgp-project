@@ -318,8 +318,9 @@ class Expedition:
         node = min(active, key=lambda node: hypot(player.x - node.x, player.y - node.y))
         return node if hypot(player.x - node.x, player.y - node.y) <= 90 else None
 
-    def gas_cycle(self, index):
-        return (self.surface_time + index * 3) % 11
+    def gas_cycle(self, index, at=None):
+        time = self.surface_time if at is None else at
+        return (time + index * 3) % 11
 
     def gas_effect_time(self, index):
         phase = self.gas_cycle(index)
@@ -331,8 +332,8 @@ class Expedition:
             return 1.15 + (phase - 8) / 1.5 * 1.45
         return 2.6 + (phase - 9.5) / 1.5 * 2.4
 
-    def gas_phase(self, index):
-        phase = self.gas_cycle(index)
+    def gas_phase(self, index, at=None):
+        phase = self.gas_cycle(index, at)
         return 'warning' if 6 <= phase < 8 else 'active' if 8 <= phase < 9.5 else 'idle'
 
     def hurt(self, amount):
@@ -407,6 +408,7 @@ class Expedition:
         return True
 
     def _surface_step(self, player, dt, mining):
+        previous_time = self.surface_time
         self.surface_time += dt
         self.effects = [effect for effect in self.effects
                         if self.surface_time < effect.started_at + effect.duration]
@@ -442,6 +444,7 @@ class Expedition:
                     self.harvest_node(node)
         for node in self.nodes:
             if node.explosion_at is not None and self.surface_time >= node.explosion_at:
+                self.combat_cues.append("ore_explosion")
                 self.effects.append(SurfaceEffect('small-explosion', node.x, node.y,
                                                   self.surface_time, 5.45))
                 if self.mining_node is node:
@@ -451,8 +454,11 @@ class Expedition:
                 node.remaining = 0
                 node.explosion_at = None
         for index, (x, y) in enumerate(GAS_POSITIONS):
-            if self.gas_phase(index) == 'active' and hypot(player.x - x, player.y - y) < 72:
-                self.hurt((14 + self.planet.danger * 2) * dt)
+            if self.gas_phase(index) == 'active':
+                if self.gas_phase(index, previous_time) != 'active':
+                    self.combat_cues.append("gas_burst")
+                if hypot(player.x - x, player.y - y) < 72:
+                    self.hurt((14 + self.planet.danger * 2) * dt)
         step_enemies(self,player,dt)
         for alien in self.aliens:
             if alien.species != 'earth':
