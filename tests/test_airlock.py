@@ -4,8 +4,8 @@ from unittest.mock import Mock, patch
 
 import sdl2
 from airlock import Airlock, CANCEL_EXIT, DOOR_FEET, door_path
-from exploration import Expedition, PLANETS
-from exploration_panel import FlightPanel, LAUNCH
+from exploration import Expedition, PLANETS, SURFACE_ROOM
+from exploration_panel import FlightPanel, LAUNCH, SurfaceView
 from game_state import GameState
 from player import Player
 from workshop import WALKABLE_ROOM, OBSTACLES
@@ -71,6 +71,40 @@ class AirlockTests(unittest.TestCase):
         self.assertEqual(self.game.expedition.planet, PLANETS[1])
         self.assertEqual(observed, {'walking', 'opening', 'entering'})
         self.assertFalse(self.airlock.busy)
+
+    def test_surface_return_key_walks_to_lander_and_emerges_with_harvest(self):
+        self.arrive(2)
+        expedition, player = self.game.expedition, self.game.player
+        self.game.airlock = self.airlock
+        self.game.inventory_open = False
+        self.assertTrue(expedition.leave_ship(player)[0])
+        self.assertTrue(expedition.harvest_node(expedition.nodes[0]))
+        view = SurfaceView(self.game)
+        return_key = SimpleNamespace(type=sdl2.SDL_KEYDOWN, key=sdl2.SDLK_e)
+        player.x, player.y = 500, 320
+        view.handle_event(return_key)
+        self.assertFalse(self.airlock.busy)
+        player.x, player.y = 239, 386
+        view.handle_event(return_key)
+        self.assertTrue(expedition.outside)
+        self.assertTrue(self.airlock.boarding)
+        first_position = player.x, player.y
+        observed = set()
+        for _ in range(60):
+            observed.add(self.airlock.phase)
+            if self.airlock.phase == 'return_approach':
+                self.assertTrue(player.can_stand(player.x, player.y, SURFACE_ROOM, expedition.obstacles))
+            self.airlock.update(.05)
+            if not self.airlock.busy:
+                break
+        self.assertEqual(observed, {'return_approach', 'return_boarding', 'return_emerge', 'return_close'})
+        self.assertFalse(expedition.outside)
+        self.assertFalse(self.airlock.busy)
+        self.assertFalse(player.moving)
+        self.assertNotEqual(first_position, (player.x, player.y))
+        self.assertEqual(player.x, DOOR_FEET[0])
+        self.assertTrue(player.can_stand(player.x, player.y, WALKABLE_ROOM, OBSTACLES))
+        self.assertEqual(self.game.state.materials['mat_03'], 1)
 
     def test_path_reaches_door_from_both_sides_of_workshop(self):
         for x, y in ((640, 220), (250, 150), (1000, 150), (640, 378)):

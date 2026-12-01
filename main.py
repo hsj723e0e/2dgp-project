@@ -270,10 +270,10 @@ class Game:
                 self.running = False
             elif self.state.result is not None:
                 self.result_screen.handle_event(event)
-            elif self.expedition.outside:
-                self.surface_view.handle_event(event)
             elif self.airlock.dialogue or self.airlock.busy:
                 self.airlock.handle_event(event)
+            elif self.expedition.outside:
+                self.surface_view.handle_event(event)
             elif self.selected_minion is not None:
                 if event.type == sdl2.SDL_KEYDOWN and event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE):
                     self.close_panel()

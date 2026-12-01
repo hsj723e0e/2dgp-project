@@ -193,8 +193,8 @@ class SurfaceView:
             elif event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN):
                 if game.inventory_open:
                     game.inventory_open = False
-                elif expedition.near_ship(game.player):
-                    expedition.return_to_ship(game.player)
+                else:
+                    game.airlock.begin_return()
             elif event.key == sdl2.SDLK_SPACE and not game.inventory_open:
                 expedition.attack(game.player)
             elif event.key == sdl2.SDLK_F10:
@@ -255,7 +255,9 @@ class SurfaceView:
             fill_rect(item.x-23,bar_y,46*max(0,item.health)/item.max_health,4,RED)
         else:
             game.draw_shadow()
-            if expedition.attacking:
+            if game.airlock.boarding:
+                game.airlock.draw_player(game.explorer_sheet)
+            elif expedition.attacking:
                 self.draw_attacking_player()
             elif expedition.mining_node is not None:
                 self.draw_mining_player()
@@ -358,7 +360,10 @@ class SurfaceView:
                 elif mode=='electric' and expedition.surface_time%5<1.5: hint='방전 중 · 대기'
                 elif mode=='shield' and expedition.surface_time%6<2.5: hint='보호막 닫힘 · 대기'
                 game.text(node.x-55, node.y-49, hint, 15, GOLD)
-        game.text(115, 282, 'E  우주선 귀환', 18, CYAN if expedition.near_ship(game.player) else MUTED)
+        if game.airlock.boarding:
+            game.text(115, 282, '우주선 탑승 중', 18, CYAN)
+        else:
+            game.text(115, 282, 'E  우주선 귀환', 18, CYAN if expedition.near_ship(game.player) else MUTED)
         self.draw_meters()
         game.text(555, 681, expedition.planet.name+' 탐사', 26)
         fill_rect(460,632,570,26,INK,220)

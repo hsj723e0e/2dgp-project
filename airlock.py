@@ -6,7 +6,7 @@ from math import hypot
 import sdl2
 from pico2d import pico2d as p2
 
-from exploration import PLANETS
+from exploration import LANDING_POINT, PLANETS, SHIP_OBSTACLE
 from inventory_panel import ITEM_NAMES
 from surface_assets import SpriteAtlas
 from ui import CREAM, CYAN, GOLD, INK, MUTED, draw_item_icon, fill_rect
@@ -14,6 +14,12 @@ from workshop import WALKABLE_ROOM, OBSTACLES
 
 DOOR_BOUNDS = (560, 350, 720, 530)
 DOOR_FEET = (640, 378)
+RAMP_FOOT = (234, 319)
+LANDER_HATCH = (216, 382)
+BOARDING_SECONDS = 0.65
+CABIN_ENTRY_SECONDS = 0.55
+DOOR_CLOSE_SECONDS = 0.45
+RETURN_WALK_SPEED = 185
 EXIT_BUTTON = (410, 145, 620, 191)
 CANCEL_EXIT = (650, 145, 870, 191)
 
@@ -96,6 +102,22 @@ class Airlock:
     def busy(self):
         return self.phase is not None
 
+    @property
+    def boarding(self):
+        return self.phase in ('return_approach', 'return_boarding')
+
+    def begin_return(self):
+        player, expedition = self.game.player, self.game.expedition
+        if self.busy or not expedition.outside or not expedition.near_ship(player):
+            return False
+        self.path = [RAMP_FOOT]
+        if player.y + player.FOOT_HEIGHT > SHIP_OBSTACLE.bottom:
+            self.path.insert(0, LANDING_POINT)
+        self.phase, self.age = 'return_approach', 0.0
+        self.dialogue = False
+        player.walk_time = 0.0
+        return True
+
     def open(self):
         if self.busy or self.game.expedition.outside:
             return
@@ -140,6 +162,9 @@ class Airlock:
             self.game.player.moving = False
             self.reset()
             return
+        if self.phase.startswith('return_'):
+            self.update_return(dt)
+            return
         player = self.game.player
         if self.phase == 'walking':
             while self.path and dt > 0:
@@ -177,17 +202,82 @@ class Airlock:
                     player.moving = False
                     self.reset()
 
-    def draw_player(self):
+    def update_return(self, dt):
         player = self.game.player
-        opacity = max(0, 1-self.age/.7) if self.phase == 'entering' else 1
-        sdl2.SDL_SetTextureAlphaMod(self.game.player_sheet.texture, round(opacity*255))
+        if self.phase == 'return_approach':
+            x, y = self.path[0]
+            dx, dy = x - player.x, y - player.y
+            distance = hypot(dx, dy)
+            travel = RETURN_WALK_SPEED * dt
+            if dx or dy:
+                if abs(dx) > abs(dy):
+                    player.facing = 'right' if dx > 0 else 'left'
+                else:
+                    player.facing = 'up' if dy > 0 else 'down'
+            if distance <= travel:
+                player.x, player.y = x, y
+                self.path.pop(0)
+                if not self.path:
+                    self.phase, self.age = 'return_boarding', 0.0
+                    player.facing = 'up'
+            else:
+                player.x += dx * travel / distance
+                player.y += dy * travel / distance
+            player.moving = True
+            player.walk_time += dt
+            return
+
+        self.age += dt
+        if self.phase == 'return_boarding':
+            progress = min(1, self.age / BOARDING_SECONDS)
+            player.x = RAMP_FOOT[0] + (LANDER_HATCH[0] - RAMP_FOOT[0]) * progress
+            player.y = RAMP_FOOT[1] + (LANDER_HATCH[1] - RAMP_FOOT[1]) * progress
+            player.walk_time += dt
+            if progress >= 1:
+                if not self.game.expedition.return_to_ship(player):
+                    player.x, player.y = LANDING_POINT
+                    player.moving = False
+                    self.reset()
+                    return
+                player.x, player.y = DOOR_FEET[0], DOOR_FEET[1] + 30
+                player.facing = 'down'
+                self.phase, self.age = 'return_emerge', 0.0
+        elif self.phase == 'return_emerge':
+            progress = min(1, self.age / CABIN_ENTRY_SECONDS)
+            player.y = DOOR_FEET[1] + 30 - 51 * progress
+            player.walk_time += dt
+            if progress >= 1:
+                player.moving = False
+                self.phase, self.age = 'return_close', 0.0
+        elif self.age >= DOOR_CLOSE_SECONDS:
+            self.reset()
+
+    def draw_player(self, sheet=None):
+        player = self.game.player
+        if sheet is None:
+            sheet = self.game.player_sheet
+        opacity = 1
+        if self.phase == 'entering':
+            opacity = max(0, 1-self.age/.7)
+        elif self.phase == 'return_boarding':
+            opacity = max(0, 1 - (self.age / BOARDING_SECONDS) ** 2)
+        elif self.phase == 'return_emerge':
+            opacity = min(1, 2 * self.age / CABIN_ENTRY_SECONDS)
+        sdl2.SDL_SetTextureAlphaMod(sheet.texture, round(opacity*255))
         try:
-            player.draw(self.game.player_sheet)
+            player.draw(sheet)
         finally:
-            sdl2.SDL_SetTextureAlphaMod(self.game.player_sheet.texture, 255)
+            sdl2.SDL_SetTextureAlphaMod(sheet.texture, 255)
 
     def draw_world(self):
-        frame = min(3, int(self.age/.18)) if self.phase == 'opening' else 3 if self.phase == 'entering' else 0
+        if self.phase == 'opening':
+            frame = min(3, int(self.age/.18))
+        elif self.phase in ('entering', 'return_emerge'):
+            frame = 3
+        elif self.phase == 'return_close':
+            frame = max(0, 3 - int(self.age * 4 / DOOR_CLOSE_SECONDS))
+        else:
+            frame = 0
         self.door.draw_frame(frame, 640, 440, 180/self.door.frames[0]['frame']['h'])
         expedition = self.game.expedition
         if expedition.flying:
