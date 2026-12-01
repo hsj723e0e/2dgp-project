@@ -1,6 +1,6 @@
 # Freesound audio credits
 
-The listed source pages mark each recording [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The source pages mark recordings [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) unless a different license is listed below.
 The source files were Freesound’s publicly accessible high-quality MP3 previews. The game assets below use the edits described in the last column.
 
 | Game asset | Freesound source | Use and edits |
@@ -44,3 +44,4 @@ The source files were Freesound’s publicly accessible high-quality MP3 preview
 | `surface.mp3` | [Intense Battle Loop.wav by furbyguy](https://freesound.org/people/furbyguy/sounds/331869/) | Battle music loop, played continuously on planetary surfaces. |
 | `gas_burst.wav` | [Steam/hiss by wubitog](https://freesound.org/people/wubitog/sounds/234782/) | Steam hiss, trimmed and faded to match one gas burst. |
 | `ore_explosion.wav` | [Explosion, Short, Impact, Break gravel, reverb by julianmateo_](https://freesound.org/people/julianmateo_/sounds/522696/) | Explosion and breaking gravel, trimmed and level matched. |
+| `minion_dispatch.wav` | [Yes Sir - British Male by theuncertainman](https://freesound.org/people/theuncertainman/sounds/402020/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Trimmed, slightly sped up, faded and level matched. |

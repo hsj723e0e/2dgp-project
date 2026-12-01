@@ -166,7 +166,7 @@ class DispatchUITests(unittest.TestCase):
             state.buy_minion(index)
         expedition = SimpleNamespace(destination=PLANETS[5], flying=False, announce=Mock())
         self.game = SimpleNamespace(state=state, expedition=expedition, navigation_open=True,
-                                    feedback='', feedback_success=True, mouse=(0, 0))
+                                    feedback='', feedback_success=True, mouse=(0, 0), audio=Mock())
         self.panel = FlightPanel(self.game)
 
     def click(self, bounds):
@@ -177,7 +177,9 @@ class DispatchUITests(unittest.TestCase):
         self.click(DISPATCH_BUTTON)
         self.assertTrue(self.panel.dispatch_open)
         self.assertEqual(self.panel.dispatch_planet, PLANETS[5])
+        self.game.audio.play.assert_not_called()
         self.click(dispatch_send_bounds(1))
+        self.game.audio.play.assert_called_once_with("minion_dispatch")
         self.assertFalse(self.panel.dispatch_open)
         self.assertFalse(self.game.navigation_open)
         self.assertEqual(self.game.state.minions[1].dispatch.planet, PLANETS[5])

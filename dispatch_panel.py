@@ -7,6 +7,7 @@ import sdl2.sdlttf
 from pico2d import pico2d as p2
 from inventory_panel import BORDER, contains
 from minion_view import draw_minion
+from soundscape import play_cue
 from minions import DISPATCH_LABELS, plan_dispatch
 from gear_balance import RECOMMENDED
 from ui import CYAN, GOLD, INK, MUTED, RED, draw_item_icon, fill_rect
@@ -114,6 +115,7 @@ class DispatchPanel:
                 success, message = game.state.start_minion_dispatch(index, self.flight_panel.dispatch_planet)
                 game.feedback_success, game.feedback = success, message
                 if success:
+                    play_cue(game, "minion_dispatch")
                     self.flight_panel.dispatch_open = False
                     game.navigation_open = False
                     game.expedition.announce(message)

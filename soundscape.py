@@ -21,7 +21,7 @@ CUE_VOLUMES = {
     "material_in": 47, "material_out": 47, "gear_in": 51, "gear_out": 51,
     "unlock": 56, "coin": 53, "craft_hammer": 54, "upgrade_hammer": 55,
     "rental_voice": 62, "decline": 50, "board_unlock": 58,
-    "minion_hello": 62, "equip": 49, "flight": 47,
+    "minion_hello": 62, "minion_dispatch": 65, "equip": 49, "flight": 47,
     "player_attack": 54, "player_hit": 62,
     "attack_earth": 56, "attack_venus": 54, "attack_mars": 58,
     "attack_mercury": 57, "attack_jupiter": 54, "attack_saturn": 53,
