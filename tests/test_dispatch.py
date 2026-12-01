@@ -76,10 +76,14 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.state.inventory_items(), bag)
         for resource in mission.planet.resources:
             self.assertEqual(self.state.resource_storage[resource], mission.quantity)
+        self.assertFalse(self.state.minion_return_pending)
         self.now = mission.home_at
         self.state.update_minion_dispatches()
         self.assertIsNone(self.state.minions[0].dispatch)
+        self.assertTrue(self.state.minion_return_pending)
+        self.state.minion_return_pending = False
         self.assertTrue(self.state.start_minion_dispatch(0, PLANETS[2])[0])
+        self.assertFalse(self.state.minion_return_pending)
 
     def test_large_clock_jump_settles_three_missions_once(self):
         missions = [self.send(index) for index in range(3)]

@@ -428,6 +428,9 @@ class Game:
         for cue in dict.fromkeys(expedition.combat_cues):
             self.audio.play(cue)
         expedition.combat_cues.clear()
+        if self.state.minion_return_pending:
+            self.state.minion_return_pending = False
+            self.audio.play("minion_return")
 
     def update(self, dt):
         self.state.update_minion_dispatches()

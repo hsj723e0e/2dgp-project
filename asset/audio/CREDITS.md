@@ -45,3 +45,4 @@ The source files were Freesound’s publicly accessible high-quality MP3 preview
 | `gas_burst.wav` | [Steam/hiss by wubitog](https://freesound.org/people/wubitog/sounds/234782/) | Steam hiss, trimmed and faded to match one gas burst. |
 | `ore_explosion.wav` | [Explosion, Short, Impact, Break gravel, reverb by julianmateo_](https://freesound.org/people/julianmateo_/sounds/522696/) | Explosion and breaking gravel, trimmed and level matched. |
 | `minion_dispatch.wav` | [Yes Sir - British Male by theuncertainman](https://freesound.org/people/theuncertainman/sounds/402020/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Trimmed, slightly sped up, faded and level matched. |
+| `minion_return.wav` | [I am back welcome homewav.wav by michellelindemann1](https://freesound.org/people/michellelindemann1/sounds/571929/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | First phrase only, slightly sped up, faded and level matched. |

@@ -124,6 +124,7 @@ class GameState:
         if session_duration is not None and (not isfinite(session_duration) or session_duration <= 0):
             raise ValueError("Session duration must be a positive finite number")
         self.minions = [Minion(price) for price in MINION_PRICES]
+        self.minion_return_pending = False
         self.coins = 100
         self.materials = {name: 0 for name in MATERIAL_PRICES}
         self.equipment = {entry.image: 0 for entry in EQUIPMENT}
@@ -308,6 +309,7 @@ class GameState:
             if now >= mission.home_at:
                 minion.last_dispatch = mission
                 minion.dispatch = None
+                self.minion_return_pending = True
 
     def try_rare_drop(self, planet, to_storage=False, chance_scale=1.0, at=None):
         """Award one bonus; player and dispatch discoveries share a cooldown.
