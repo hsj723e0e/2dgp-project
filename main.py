@@ -3,7 +3,7 @@
 import ctypes
 import os
 from pathlib import Path
-from math import ceil
+from math import ceil, sin, tau
 from time import perf_counter
 
 from pico2d import pico2d as p2
@@ -62,7 +62,7 @@ def load_fonts():
         bold_path = font_path
     return {
         size: p2.load_font(str(bold_path if size >= 18 else font_path), size)
-        for size in (15, 18, 22, 26, 30, 68)
+        for size in (15, 18, 22, 26, 30)
     }
 
 
@@ -613,10 +613,27 @@ class Game:
 class StartMenu:
     PLAY = (510, 315, 770, 374)
     QUIT = (510, 239, 770, 298)
+    # Delay, starting position, and travel distance in the menu's sky.
+    METEORS = (
+        (0.35, (250, 688), (165, -133)),
+        (2.8, (810, 704), (-198, -137)),
+        (5.2, (925, 511), (-117, -98)),
+    )
 
     def __init__(self, game):
         self.game = game
         self.background = p2.load_image(str(ASSETS / "bg_start_menu.png"))
+        self.title = p2.load_image(str(ASSETS / "ui_start_title.png"))
+        self.started_at = perf_counter()
+
+    def button_positions(self, elapsed):
+        for label, bounds, delay in (("Play", self.PLAY, 0.15), ("종료", self.QUIT, 0.30)):
+            if elapsed < delay:
+                continue
+            progress = min(1, (elapsed - delay) / 0.45)
+            offset = round(36 * (1 - progress) ** 3)
+            left, bottom, right, top = bounds
+            yield label, (left, bottom - offset, right, top - offset)
 
     def handle_events(self, events):
         for event in events:
@@ -632,27 +649,65 @@ class StartMenu:
             if event.type in (sdl2.SDL_MOUSEMOTION, sdl2.SDL_MOUSEBUTTONDOWN):
                 self.game.mouse = (event.x, HEIGHT - event.y)
             if event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT:
-                if contains(self.PLAY, *self.game.mouse):
-                    return True
-                if contains(self.QUIT, *self.game.mouse):
-                    self.game.running = False
-                    return False
+                elapsed = perf_counter() - self.started_at
+                for label, bounds in self.button_positions(elapsed):
+                    if contains(bounds, *self.game.mouse):
+                        if label == "Play":
+                            return True
+                        self.game.running = False
+                        return False
         return False
+
+    def draw_meteors(self, elapsed):
+        elapsed %= 8
+        for delay, (x, y), (dx, dy) in self.METEORS:
+            progress = (elapsed - delay) / 0.9
+            if not 0 < progress < 1:
+                continue
+
+            brightness = min(1, progress * 9, (1 - progress) * 5)
+            for step in range(12, 0, -1):
+                trail_progress = progress - step * 0.014
+                if trail_progress < 0:
+                    continue
+                alpha = round(180 * brightness * (13 - step) / 12)
+                fill_rect(round(x + dx * trail_progress), round(y + dy * trail_progress),
+                          4, 3, (121, 205, 245), alpha)
+            head_x = round(x + dx * progress)
+            head_y = round(y + dy * progress)
+            fill_rect(head_x - 2, head_y - 1, 9, 6, (129, 212, 248), round(80 * brightness))
+            fill_rect(head_x, head_y, 5, 3, (235, 250, 255), round(255 * brightness))
+
+    def draw_lights(self, elapsed):
+        for index, (x, y) in enumerate(((249, 681), (394, 644), (885, 625), (957, 420))):
+            pulse = (1 + sin(tau * (elapsed / 4 + index * 0.28))) / 2
+            alpha = round(110 * pulse)
+            fill_rect(x - 4, y, 9, 1, CYAN, alpha)
+            fill_rect(x, y - 4, 1, 9, CYAN, alpha)
+            fill_rect(x, y, 2, 2, CREAM, alpha)
+
+        for index, (x, y) in enumerate(((71, 465), (98, 437))):
+            pulse = (1 + sin(tau * (elapsed / 2.3 + index * 0.35))) / 2
+            fill_rect(x - 4, y - 7, 9, 15, GOLD, round(30 * pulse))
+            fill_rect(x - 1, y - 5, 3, 11, CREAM, round(135 * pulse))
 
     def draw(self):
         game = self.game
+        elapsed = perf_counter() - self.started_at
         p2.clear_canvas()
         self.background.draw(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT)
-        title = "나만의 우주공방"
-        title_width = ctypes.c_int()
-        sdl2.sdlttf.TTF_SizeUTF8(
-            game.fonts[68].font, title.encode("utf-8"), ctypes.byref(title_width), None
-        )
-        title_x = (WIDTH - title_width.value) / 2
-        game.text(title_x + 3, 517, title, 68, INK)
-        game.text(title_x, 522, title, 68, CREAM)
-        game.draw_button(self.PLAY, "Play")
-        game.draw_button(self.QUIT, "종료")
+        self.draw_lights(elapsed)
+        self.draw_meteors(elapsed)
+
+        progress = min(1, elapsed / 0.7)
+        remaining = (1 - progress) ** 3
+        self.title.opacify(1 - remaining)
+        title_width = min(650, 150 * self.title.w / self.title.h)
+        title_height = title_width * self.title.h / self.title.w
+        self.title.draw(WIDTH / 2, 520 + 28 * remaining, title_width, title_height)
+
+        for label, bounds in self.button_positions(elapsed):
+            game.draw_button(bounds, label)
 
 
 def configure_fullscreen():
