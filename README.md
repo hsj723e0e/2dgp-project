@@ -1,6 +1,6 @@
 📎 **발표 자료**: [3차 발표자료 개발진행보고](documents/%EB%82%98%EB%A7%8C%EC%9D%98%20%EC%9A%B0%EC%A3%BC%EA%B3%B5%EB%B0%A9%203%EC%B0%A8%20%EB%B0%9C%ED%91%9C.pptx?raw=true) · [2차 발표자료 개발진행보고](documents/%EA%B0%9C%EB%B0%9C%EC%A7%84%ED%96%89%EB%B3%B4%EA%B3%A0.pptx?raw=true) · [1차 발표자료 PDF](documents/%EB%B0%9C%ED%91%9C%EC%9E%90%EB%A3%8C.pdf) · [기획서 PDF](documents/%EA%B8%B0%ED%9A%8D%EC%84%9C.pdf)
 
-📎 **깃 통계**: [개발감사보고서](documents/git-audit-report.html)
+📎 **깃 통계**: [개발감사보고서](documents/git-audit-report.html) file:///C:/dev/2DGP_project/git-audit-report.html
 
 1차 발표: https://www.youtube.com/watch?v=1Wmip-6BfUY
 
