@@ -1,6 +1,7 @@
 """Personal gear recipe slots and explicit selection of consumed equipment."""
 from math import ceil
 from gear_balance import MAX_ENHANCEMENT, enhancement_cost, performance
+from soundscape import play_cue
 from inventory_panel import draw_grid, slot_bounds
 from game_state import PERSONAL_CORE_COST, PERSONAL_CRAFT_SECONDS, personal_upgrade_cost
 from ui import CYAN, GOLD, INK, MUTED, fill_rect, draw_item_icon, quantity_badge
@@ -52,7 +53,8 @@ class PersonalForge:
 
     def action(self):
         state = self.game.state
-        if state.personal_equipment[self.equipment] is not None:
+        upgrading = state.personal_equipment[self.equipment] is not None
+        if upgrading:
             success, message = state.enhance_personal(self.equipment)
         else:
             success, message = self.status()
@@ -60,6 +62,7 @@ class PersonalForge:
                 success, message = state.craft_personal(self.equipment, tuple(self.units[i] for i in range(3)))
         self.game.feedback_success, self.game.feedback = success, message
         if success:
+            play_cue(self.game, "coin" if upgrading else "craft_hammer")
             self.reset()
 
     def handle_click(self, x, y):

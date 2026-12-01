@@ -4,6 +4,7 @@ from collections import Counter
 
 import sdl2
 
+from soundscape import play_cue
 from orders import CUSTOMER_NAMES, RENTAL_DURATIONS
 from inventory_panel import draw_grid, slot_bounds
 from ui import draw_item_icon, CYAN, GOLD, INK, MUTED, RED, fill_rect, quantity_badge
@@ -55,6 +56,7 @@ class CustomerBoard:
         if not available:
             self.game.feedback_success, self.game.feedback = False, reason
             return
+        play_cue(self.game, "coin" if action == "sell" else "select")
         self.unit_action = action
         self.selection_order_id = order.identifier
         self.chosen_units = []
@@ -79,6 +81,8 @@ class CustomerBoard:
         state = self.game.state
         action = state.sell_order if self.unit_action == "sell" else state.start_rental
         self.game.feedback_success, self.game.feedback = action(self.selection_order_id, tuple(self.chosen_units))
+        if self.game.feedback_success and self.unit_action == "rent":
+            play_cue(self.game, "rental_voice")
         self.cancel_selection()
 
     @property
@@ -208,6 +212,8 @@ class CustomerBoard:
         order = self.game.state.current_order
         if order is not None:
             self.game.feedback_success, self.game.feedback = self.game.state.decline_order(order.identifier)
+            if self.game.feedback_success:
+                play_cue(self.game, "decline")
 
     def draw(self):
         game, state = self.game, self.game.state

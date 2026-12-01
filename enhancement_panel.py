@@ -8,6 +8,7 @@ import sdl2
 
 from customer_board import contains
 from game_state import MAX_ENHANCEMENT, basic_upgrade_cost
+from soundscape import play_cue
 from inventory_panel import draw_grid, slot_bounds
 from ui import draw_item_icon, CYAN, GOLD, INK, MUTED, fill_rect, quantity_badge
 from workshop import EQUIPMENT, PERSONAL_EQUIPMENT, WIDTH, HEIGHT
@@ -52,6 +53,7 @@ class EnhancementPanel:
         self.selected_entry = 0
         self.selected_unit_id = None
         self.animation = None
+        self.impact_played = False
 
     @property
     def animation_age(self):
@@ -62,8 +64,14 @@ class EnhancementPanel:
         return self.animation is not None and self.animation_age < ENHANCEMENT_ANIMATION_TIME
 
     def update_animation(self):
-        if self.animation is not None and not self.animating:
+        if self.animation is None:
+            return
+        age = self.animation_age
+        if age >= ENHANCEMENT_ANIMATION_TIME:
             self.animation = None
+        elif age >= HAMMER_IMPACT_TIME and not self.impact_played:
+            self.impact_played = True
+            play_cue(self.game, "upgrade_hammer")
 
     @property
     def entries(self):
@@ -153,7 +161,9 @@ class EnhancementPanel:
                 previous_level = unit.level
                 self.game.feedback_success, self.game.feedback = self.game.state.enhance_basic(unit.equipment, unit.identifier)
                 if self.game.feedback_success:
+                    play_cue(self.game, "coin")
                     self.animation = EnhancementAnimation(previous_level, self.game.state.clock())
+                    self.impact_played = False
         elif self.mode == "personal":
             self.forge.action()
 

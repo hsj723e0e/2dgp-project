@@ -2,6 +2,7 @@
 
 import sdl2
 
+from soundscape import play_cue
 from exploration import GEAR_CATEGORIES
 from ui import ITEM_TIERS, TIER_COLORS, draw_item_icon, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect
 from workshop import EQUIPMENT, HEIGHT, MATERIALS, PERSONAL_EQUIPMENT, RESOURCE_ITEMS, WIDTH
@@ -96,11 +97,13 @@ class InventoryPanel:
         for index, category in enumerate(GEAR_CATEGORIES):
             if contains(slot_bounds(EQUIPMENT_ORIGIN, index, 1), x, y):
                 if expedition.unequip_gear(category):
+                    play_cue(game, 'gear_out')
                     game.feedback_success, game.feedback = True, '장비를 해제했습니다.'
                 return
         for index, item in enumerate(game.state.inventory_items()):
             if contains(slot_bounds(BAG_ORIGIN, index, 3), x, y):
                 if expedition.choose_gear(item):
+                    play_cue(game, 'equip')
                     game.feedback_success = True
                     game.feedback = ITEM_NAMES[item.image] + ' 착용 완료'
                 else:
@@ -163,10 +166,14 @@ class StoragePanel:
         for index, item in enumerate(game.state.inventory_items()):
             if contains(slot_bounds(STORAGE_BAG_ORIGIN, index, 3), x, y):
                 game.feedback_success, game.feedback = game.state.store_equipment(item.image, item.unit_id, quantity)
+                if game.feedback_success:
+                    play_cue(game, "gear_in")
                 return
         for index, item in enumerate(game.state.chest_items()):
             if contains(slot_bounds(CHEST_ORIGIN, index, 7), x, y):
                 game.feedback_success, game.feedback = game.state.withdraw_equipment(item.image, item.unit_id, quantity)
+                if game.feedback_success:
+                    play_cue(game, "gear_out")
                 return
 
     def draw(self):
@@ -217,10 +224,14 @@ class MaterialStoragePanel:
         for index, entry in enumerate(RESOURCE_ITEMS):
             if contains(resource_slot_bounds(index), x, y):
                 game.feedback_success, game.feedback = game.state.withdraw_resource(entry.image, quantity)
+                if game.feedback_success:
+                    play_cue(game, "material_out")
                 return
         for index, item in enumerate(game.state.inventory_items()):
             if contains(slot_bounds(STORAGE_BAG_ORIGIN, index, 3), x, y):
                 game.feedback_success, game.feedback = game.state.store_resource(item.image, quantity)
+                if game.feedback_success:
+                    play_cue(game, "material_in")
                 return
 
     def draw(self):

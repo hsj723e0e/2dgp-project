@@ -1,5 +1,6 @@
 """Companion purchase and equipment management panel."""
 
+from soundscape import play_cue
 from inventory_panel import (BAG_ORIGIN, BORDER, CLOSE_BAG, EQUIPMENT_ORIGIN, GEAR_LABELS,
                              ITEM_NAMES, SLOT_SIZE, SURFACE, contains, draw_grid, slot_bounds)
 from minions import GEAR_CATEGORIES, DISPATCH_LABELS
@@ -23,6 +24,8 @@ class MinionPanel:
         if not minion.owned:
             if contains(BUY_BUTTON, x, y):
                 game.feedback_success, game.feedback = game.state.buy_minion(index)
+                if game.feedback_success:
+                    play_cue(game, "minion_hello")
             return
         for slot, category in enumerate(GEAR_CATEGORIES):
             if contains(slot_bounds(EQUIPMENT_ORIGIN, slot, 1), x, y):

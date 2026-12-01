@@ -2,6 +2,7 @@
 import sdl2
 from game_state import ORDER_BOARD_CORE_COSTS
 from workshop import ORDER_BOARD_POSITIONS, ORDER_SIGN_SIZE, STATIONS
+from soundscape import play_cue
 from ui import CYAN, GOLD, INK, MUTED, CREAM, fill_rect, draw_item_icon, quantity_badge
 
 UNLOCK = (530, 180, 850, 240)
@@ -81,6 +82,7 @@ class OrderBoardView:
         game = self.game
         game.feedback_success, game.feedback = game.state.unlock_order_board(game.state.selected_order_board)
         if game.feedback_success:
+            play_cue(game, "board_unlock")
             game.customer_board.reset()
 
     def handle_key(self, key):

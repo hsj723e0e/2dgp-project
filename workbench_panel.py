@@ -5,6 +5,7 @@ import ctypes
 import sdl2
 import sdl2.sdlttf
 
+from soundscape import play_cue
 from game_state import RECIPES, WORKBENCH_PRICES
 from ui import draw_item_icon, CREAM, CYAN, GOLD, INK, MUTED, RED, fill_rect
 from workshop import EQUIPMENT, HEIGHT, RESOURCE_ITEMS, WIDTH
@@ -58,13 +59,18 @@ class WorkbenchPanel:
     def select_slot(self, index):
         game = self.game
         game.state.workbench_slots[game.state.selected_workbench].recipe_index = game.selected_entry
+        changed = index != game.state.selected_workbench
         if game.state.select_workbench(index):
+            if changed:
+                play_cue(game, "select")
             game.selected_entry = game.state.workbench_slots[index].recipe_index
             game.feedback = ''
 
     def unlock_slot(self):
         game = self.game
         game.feedback_success, game.feedback = game.state.unlock_workbench(game.state.selected_workbench)
+        if game.feedback_success:
+            play_cue(game, "unlock")
 
     def ingredients(self):
         entry = EQUIPMENT[self.game.selected_entry]
@@ -73,7 +79,10 @@ class WorkbenchPanel:
     def load_material(self, material):
         game = self.game
         entry = EQUIPMENT[game.selected_entry]
+        was_loaded = material in game.state.staged_materials
         game.feedback_success, game.feedback = game.state.stage_craft_material(entry.image, material)
+        if game.feedback_success and not was_loaded:
+            play_cue(game, "select")
 
     def action_status(self):
         game = self.game
@@ -103,6 +112,8 @@ class WorkbenchPanel:
             return
         entry = EQUIPMENT[self.game.selected_entry]
         self.game.feedback_success, self.game.feedback = self.game.state.start_craft(entry.image)
+        if self.game.feedback_success:
+            play_cue(self.game, "craft_hammer")
 
     def handle_key(self, key):
         game = self.game
@@ -148,6 +159,8 @@ class WorkbenchPanel:
                 self.load_material(material)
                 return
             if contains(slot_bounds(index, len(self.ingredients())), x, y) and game.state.job is None:
+                if material in game.state.staged_materials:
+                    play_cue(game, "material_out")
                 game.state.unstage_craft_material(material)
                 game.feedback = ''
                 return

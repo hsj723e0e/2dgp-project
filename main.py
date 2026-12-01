@@ -9,6 +9,7 @@ from time import perf_counter
 from pico2d import pico2d as p2
 import sdl2
 
+from soundscape import Soundscape, STATION_CUES, play_cue
 from number_sprites import NumberSprites, is_asset_number
 from surface_assets import SpriteAtlas
 from minion_panel import MinionPanel
@@ -76,6 +77,7 @@ class Game:
         sdl2.SDL_SetWindowTitle(p2.window, "나만의 우주공방".encode("utf-8"))
         sdl2.SDL_SetHint(b"SDL_RENDER_SCALE_QUALITY", b"0")
         sdl2.SDL_SetRenderDrawBlendMode(p2.renderer, sdl2.SDL_BLENDMODE_BLEND)
+        self.audio = Soundscape(ASSETS / "audio")
         self.background = p2.load_image(str(ASSETS / "bg_workshop_room.png"))
         self.order_sign = p2.load_image(str(ASSETS / "order_sign.png"))
         self.exploration_images = {planet.image: p2.load_image(str(ASSETS / f"bg_planet_{planet.image}.png"))
@@ -188,6 +190,8 @@ class Game:
         self.running = True
 
     def close_panel(self):
+        if self.active_station or self.inventory_open or self.selected_minion is not None:
+            play_cue(self, "close")
         self.workbench_panel.reset()
         self.active_station = None
         self.station_opened_at = None
@@ -199,6 +203,7 @@ class Game:
         selected = index % len(self.active_station.entries)
         if selected != self.selected_entry and self.active_station.name == "작업대":
             self.state.clear_craft_materials()
+            play_cue(self, "select")
         self.selected_entry = selected
         if self.active_station.name == "작업대":
             self.state.workbench_slots[self.state.selected_workbench].recipe_index = selected
@@ -216,6 +221,7 @@ class Game:
             if not self.tutorial.equipping:
                 return
         self.inventory_open = True
+        play_cue(self, "open_inventory")
         self.player.moving = False
         self.player.walk_time = 0.0
         self.selected_entry = 0
@@ -226,6 +232,7 @@ class Game:
             return
         self.active_station = station
         self.station_opened_at = perf_counter()
+        play_cue(self, STATION_CUES[station.name])
         self.player.moving = False
         self.player.walk_time = 0.0
         self.selected_entry = 0
@@ -396,6 +403,9 @@ class Game:
         text_width, text_height = ctypes.c_int(), ctypes.c_int()
         sdl2.sdlttf.TTF_SizeUTF8(self.fonts[18].font, label.encode("utf-8"), ctypes.byref(text_width), ctypes.byref(text_height))
         self.text((left + right - text_width.value) / 2, (bottom + top) / 2 + 1, label, 18, INK)
+
+    def sync_audio(self):
+        self.audio.sync("surface" if self.expedition.outside else "workshop", self.expedition.flying)
 
     def update(self, dt):
         self.state.update_minion_dispatches()
@@ -688,6 +698,7 @@ class StartMenu:
         self.background = p2.load_image(str(ASSETS / "bg_start_menu.png"))
         self.title = p2.load_image(str(ASSETS / "ui_start_title.png"))
         self.started_at = perf_counter()
+        self.hovered_action = None
 
     def button_positions(self, elapsed):
         for action, label, bounds, delay in self.BUTTONS:
@@ -769,7 +780,13 @@ class StartMenu:
         title_height = title_width * self.title.h / self.title.w
         self.title.draw(WIDTH / 2, 520 + 28 * remaining, title_width, title_height)
 
-        for _, label, bounds in self.button_positions(elapsed):
+        buttons = tuple(self.button_positions(elapsed))
+        hovered = next((action for action, _, bounds in buttons if contains(bounds, *game.mouse)), None)
+        if hovered != self.hovered_action:
+            self.hovered_action = hovered
+            if hovered is not None:
+                play_cue(game, "hover")
+        for _, label, bounds in buttons:
             game.draw_button(bounds, label)
 
 
@@ -811,6 +828,7 @@ def main():
                 action = menu.handle_events(events)
                 if action:
                     game.reset_session(tutorial=True)
+                    game.sync_audio()
                     previous_time = perf_counter()
                     menu = None
                     game.draw()
@@ -819,15 +837,19 @@ def main():
             else:
                 game.handle_events(events)
                 if game.return_to_menu:
+                    game.audio.stop()
                     menu = StartMenu(game)
                     menu.draw()
                 elif game.running:
                     game.update(dt)
+                    game.sync_audio()
                     game.draw()
             if game.running:
                 p2.update_canvas()
     finally:
         # Release textures and fonts while SDL's renderer is still alive.
+        if game is not None:
+            game.audio.stop()
         del menu, game
         p2.close_canvas()
 
