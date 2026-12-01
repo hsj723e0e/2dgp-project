@@ -43,14 +43,9 @@ class OrderBoardView:
         return not state.order_boards[state.selected_order_board].unlocked
 
     def open(self, index):
-        game = self.game
-        x, y = ORDER_BOARD_POSITIONS[index]
-        game.state.selected_order_board = index
-        game.active_station = next(s for s in STATIONS if s.name == '주문 게시판' and s.x == x)
-        game.customer_board.reset()
-        game.feedback = ''
-        game.player.moving = False
-        game.player.walk_time = 0
+        x, _ = ORDER_BOARD_POSITIONS[index]
+        station = next(s for s in STATIONS if s.name == '주문 게시판' and s.x == x)
+        self.game.open_station(station)
 
     def click_world(self, x, y):
         for index, (bx, by) in enumerate(ORDER_BOARD_POSITIONS):

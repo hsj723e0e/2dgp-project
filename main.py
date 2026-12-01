@@ -32,6 +32,15 @@ from workshop import (
 )
 
 
+STATION_OPEN_SECONDS = 0.5
+STATION_SLIDE_DISTANCE = 180
+STATION_SLIDE_DIRECTIONS = {
+    "작업대": (0, -1),
+    "재료 보관대": (-1, 0),
+    "장비 진열대": (1, 0),
+    "강화 장치": (0, 1),
+}
+
 ASSETS = Path(__file__).resolve().parent / "asset"
 
 
@@ -108,6 +117,7 @@ class Game:
         self.state = GameState(starter_equipment=True)
         self.running = True
         self.active_station = None
+        self.station_opened_at = None
         self.inventory_open = False
         self.selected_minion = None
         self.selected_entry = 0
@@ -142,6 +152,7 @@ class Game:
         self.state = GameState(starter_equipment=True)
         self.player = Player()
         self.active_station = None
+        self.station_opened_at = None
         self.inventory_open = False
         self.selected_minion = None
         self.selected_entry = 0
@@ -162,6 +173,7 @@ class Game:
     def close_panel(self):
         self.workbench_panel.reset()
         self.active_station = None
+        self.station_opened_at = None
         self.inventory_open = False
         self.selected_minion = None
         self.feedback = ""
@@ -179,24 +191,33 @@ class Game:
         if self.active_station or self.inventory_open or self.selected_minion is not None:
             self.close_panel()
             return
-        self.active_station = nearest_station(self.player)
-        if self.active_station is None:
-            self.inventory_open = True
-            self.player.moving = False
-            self.player.walk_time = 0.0
+        station = nearest_station(self.player)
+        if station is not None:
+            self.open_station(station)
+            return
+        self.inventory_open = True
+        self.player.moving = False
+        self.player.walk_time = 0.0
         self.selected_entry = 0
         self.feedback = ""
-        if self.active_station:
-            self.player.moving = False
-            self.player.walk_time = 0.0
-            if self.active_station.name == "작업대":
-                self.workbench_panel.reset()
-                self.selected_entry = self.state.workbench_slots[self.state.selected_workbench].recipe_index
-            elif self.active_station.name == "주문 게시판":
-                self.state.selected_order_board = next(index for index, pos in enumerate(ORDER_BOARD_POSITIONS) if pos[0] == self.active_station.x)
-                self.customer_board.reset()
-            elif self.active_station.name == "강화 장치":
-                self.enhancement_panel.reset()
+
+    def open_station(self, station):
+        self.active_station = station
+        self.station_opened_at = perf_counter()
+        self.player.moving = False
+        self.player.walk_time = 0.0
+        self.selected_entry = 0
+        self.feedback = ""
+        if station.name == "작업대":
+            self.workbench_panel.reset()
+            self.selected_entry = self.state.workbench_slots[self.state.selected_workbench].recipe_index
+        elif station.name == "주문 게시판":
+            self.state.selected_order_board = next(
+                index for index, (x, _) in enumerate(ORDER_BOARD_POSITIONS) if x == station.x
+            )
+            self.customer_board.reset()
+        elif station.name == "강화 장치":
+            self.enhancement_panel.reset()
 
     def handle_events(self, events):
         self.state.finish_session()
@@ -219,6 +240,11 @@ class Game:
                     self.minion_panel.handle_click(*self.mouse)
             elif self.navigation_open:
                 self.flight_panel.handle_event(event)
+            elif self.active_station and self.station_opened_at is not None and perf_counter() - self.station_opened_at < STATION_OPEN_SECONDS:
+                if event.type == sdl2.SDL_KEYDOWN and event.key == sdl2.SDLK_ESCAPE:
+                    self.close_panel()
+                elif event.type == sdl2.SDL_MOUSEMOTION:
+                    self.mouse = event.x, HEIGHT - event.y
             elif event.type == sdl2.SDL_KEYDOWN:
                 if event.key == sdl2.SDLK_F10:
                     self.feedback_success, self.feedback = self.state.apply_cheat()
@@ -400,6 +426,39 @@ class Game:
             if selected:
                 fill_rect(station.x - 4, station.y + 10, 8, 4, GOLD)
 
+    def draw_station_transition(self):
+        if self.station_opened_at is None:
+            self.draw_panel()
+            return
+        progress = (perf_counter() - self.station_opened_at) / STATION_OPEN_SECONDS
+        if progress >= 1:
+            self.station_opened_at = None
+            self.draw_panel()
+            return
+
+        # Keep part of the window visible from the first frame.
+        offset = round(STATION_SLIDE_DISTANCE * (1 - progress) ** 2)
+        direction = STATION_SLIDE_DIRECTIONS.get(self.active_station.name)
+        if direction is None:
+            board_x = self.active_station.x
+            if board_x == ORDER_SIGN_POSITION[0]:
+                direction = (0, -1)
+            else:
+                direction = (-1, 0) if board_x < ORDER_SIGN_POSITION[0] else (1, 0)
+        dx, dy = direction
+        # Translate the panel's draw rectangles, including pico2d images and fonts.
+        # Leave the SDL viewport fixed so all directions use the same clipping.
+        to_sdl_rect = p2.to_sdl_rect
+
+        def shifted_rect(x, y, width, height):
+            return to_sdl_rect(x + dx * offset, y - dy * offset, width, height)
+
+        p2.to_sdl_rect = shifted_rect
+        try:
+            self.draw_panel()
+        finally:
+            p2.to_sdl_rect = to_sdl_rect
+
     def draw_panel(self):
         station = self.active_station
         if station.name == "장비 진열대":
@@ -527,7 +586,7 @@ class Game:
         if self.inventory_open:
             self.inventory_panel.draw()
         elif self.active_station:
-            self.draw_panel()
+            self.draw_station_transition()
         self.draw_crafting_status()
         self.draw_coin_counter()
         self.draw_session_timer()

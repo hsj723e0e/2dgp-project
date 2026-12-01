@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 import sdl2
 from game_state import GameState
+from main import Game
 from order_board_view import OrderBoardView, UNLOCK
 from orders import Order
 from workshop import ORDER_BOARD_POSITIONS
@@ -76,11 +77,13 @@ class OrderBoardTests(unittest.TestCase):
 
     def test_world_click_opens_correct_unlock_panel_and_space_unlocks(self):
         game = SimpleNamespace(state=self.state,customer_board=Mock(),player=SimpleNamespace(moving=True,walk_time=2),feedback='',close_panel=Mock())
+        game.open_station = Game.open_station.__get__(game)
         view = OrderBoardView(game)
         for index in (1,2):
             x,y = ORDER_BOARD_POSITIONS[index]
             self.assertTrue(view.click_world(x,y+45))
             self.assertEqual(self.state.selected_order_board,index)
+            self.assertIsNotNone(game.station_opened_at)
             self.assertTrue(view.locked)
             view.handle_key(sdl2.SDLK_SPACE)
             self.assertFalse(view.locked)
