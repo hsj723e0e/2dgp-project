@@ -1,4 +1,4 @@
-"""Character backpack and equipment-specific chest screens."""
+"""Character backpack and shared equipment chest screens."""
 
 import sdl2
 
@@ -14,7 +14,7 @@ BAG_ORIGIN = (324, 482)
 EQUIPMENT_ORIGIN = (656, 482)
 GEAR_LABELS = ('드릴', '우주복', '산소 장치')
 STORAGE_BAG_ORIGIN = (878, 500)
-CHEST_ORIGIN = (394, 500)
+CHEST_ORIGIN = (225, 500)
 CLOSE_BAG = (504, 142, 776, 180)
 CLOSE_STORAGE = (1035, 566, 1155, 610)
 SURFACE = (23, 38, 51)
@@ -31,11 +31,6 @@ def slot_bounds(origin, index, columns):
     x = left + (index % columns) * SLOT_STEP
     y = top - (index // columns) * SLOT_STEP
     return (x, y - SLOT_SIZE, x + SLOT_SIZE, y)
-
-
-def storage_recipe_bounds(index):
-    top = 530 - index * 44
-    return (116, top - 40, 366, top)
 
 
 def draw_grid(game, origin, items, columns, rows, selected_unit_id=None,
@@ -160,69 +155,48 @@ class StoragePanel:
     def __init__(self, game):
         self.game = game
 
-    def handle_key(self, key):
-        if key in (sdl2.SDLK_UP, sdl2.SDLK_w):
-            self.game.select_entry(self.game.selected_entry - 1)
-        elif key in (sdl2.SDLK_DOWN, sdl2.SDLK_s):
-            self.game.select_entry(self.game.selected_entry + 1)
-
     def handle_click(self, x, y, quantity=1, button=sdl2.SDL_BUTTON_LEFT):
         game = self.game
         if button == sdl2.SDL_BUTTON_LEFT and contains(CLOSE_STORAGE, x, y):
             game.close_panel()
             return
-        for index in range(len(EQUIPMENT)):
-            if button == sdl2.SDL_BUTTON_LEFT and contains(storage_recipe_bounds(index), x, y):
-                game.select_entry(index)
-                return
-        equipment = EQUIPMENT[game.selected_entry].image
         for index, item in enumerate(game.state.inventory_items()):
             if contains(slot_bounds(STORAGE_BAG_ORIGIN, index, 3), x, y):
-                game.feedback_success, game.feedback = game.state.store_equipment(equipment, item.unit_id, quantity)
+                game.feedback_success, game.feedback = game.state.store_equipment(item.image, item.unit_id, quantity)
                 return
-        for index, item in enumerate(game.state.chest_items(equipment)):
+        for index, item in enumerate(game.state.chest_items()):
             if contains(slot_bounds(CHEST_ORIGIN, index, 7), x, y):
-                game.feedback_success, game.feedback = game.state.withdraw_equipment(equipment, item.unit_id, quantity)
+                game.feedback_success, game.feedback = game.state.withdraw_equipment(item.image, item.unit_id, quantity)
                 return
 
     def draw(self):
         game = self.game
         state = game.state
-        entry = EQUIPMENT[game.selected_entry]
         bag = state.inventory_items()
-        chest = state.chest_items(entry.image)
+        chest = state.chest_items()
         fill_rect(0, 44, WIDTH, HEIGHT - 44, INK, 190)
         fill_rect(90, 90, 1100, 545, BORDER)
         fill_rect(91, 91, 1098, 543, INK)
         game.text(116, 591, '장비 진열대', 30)
         game.draw_button(CLOSE_STORAGE, '닫기')
         fill_rect(116, 551, 1039, 1, BORDER)
-        for index, equipment in enumerate(EQUIPMENT):
-            left, bottom, right, top = storage_recipe_bounds(index)
-            selected = index == game.selected_entry
-            fill_rect(left, bottom, right - left, top - bottom, (36, 61, 70) if selected else SURFACE)
-            if selected:
-                fill_rect(left, bottom, 3, top - bottom, CYAN)
-            draw_item_icon(game, equipment.image, left + 24, bottom + 20, 34, 34)
-            game.text(left + 47, bottom + 20, equipment.name, 18, CYAN if selected else CREAM)
-            fill_rect(right - 43, bottom + 5, 38, 30, INK)
-            game.text(right - 37, bottom + 20, str(len(state.storage_units[equipment.image])), 22, GOLD)
-        game.text(394, 530, entry.name + ' 보관함', 22)
-        game.text(730, 530, f'{len(chest)} / 28', 18, GOLD)
+        game.text(225, 530, '공용 장비 보관함', 22)
+        game.text(575, 530, f'{len(chest)} / 28', 18, GOLD)
+        fill_rect(767, 245, 1, 270, BORDER)
         game.text(878, 530, '가방', 22)
         game.text(1001, 530, f'{len(bag)} / 9', 18, GOLD)
         hovered = draw_grid(game, CHEST_ORIGIN, chest, 7, 4)
         bag_hovered = draw_grid(game, STORAGE_BAG_ORIGIN, bag, 3, 3)
         if bag_hovered is not None:
             hovered = bag_hovered
-        game.text(394, 224, '좌클릭 1개 · 우클릭 10개 · Shift+클릭 전체', 18, MUTED)
+        game.text(225, 224, '같은 종류 · 좌클릭 1개 / 우클릭 10개 / Shift+클릭 전체', 15, MUTED)
         game.text(878, 278, '가방 장비만 판매·대여', 15, MUTED)
         if hovered is not None:
-            game.text(394, 185, ITEM_NAMES[hovered.image], 18)
+            game.text(225, 185, ITEM_NAMES[hovered.image], 18)
             if hovered.level is not None:
                 game.text(650, 185, f'강화 +{hovered.level}', 18, GOLD)
         if game.feedback:
-            game.text(394, 143, game.feedback, 18, CYAN if game.feedback_success else RED)
+            game.text(225, 143, game.feedback, 18, CYAN if game.feedback_success else RED)
 
 
 def resource_slot_bounds(index):

@@ -21,7 +21,8 @@ from customer_effects import CustomerEffectsView
 from airlock import Airlock, DOOR_BOUNDS, contains as door_contains
 from enhancement_panel import EnhancementPanel
 from session_results import SessionResults
-from game_state import GameState, RECIPES
+from tutorial import WorkshopTutorial
+from game_state import GameState, RECIPES, SESSION_DURATION
 from player import Player
 from exploration import Expedition, PLANETS, SURFACE_ROOM
 from exploration_panel import FlightPanel, SurfaceView, NAV_BUTTON, contains
@@ -44,9 +45,10 @@ STATION_SLIDE_DIRECTIONS = {
 ASSETS = Path(__file__).resolve().parent / "asset"
 
 
-def load_fonts():
+def load_fonts(sizes=(15, 18, 22, 26, 30), preferred_paths=(), use_bold=True):
     configured = os.environ.get("SPACE_WORKSHOP_FONT")
     candidates = [
+        *preferred_paths,
         Path(configured) if configured else Path("font.ttf"),
         Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "malgun.ttf",
         Path("/usr/share/fonts/truetype/nanum/NanumGothic.ttf"),
@@ -61,12 +63,15 @@ def load_fonts():
     if not bold_path.is_file():
         bold_path = font_path
     return {
-        size: p2.load_font(str(bold_path if size >= 18 else font_path), size)
-        for size in (15, 18, 22, 26, 30)
+        size: p2.load_font(str(bold_path if use_bold and size >= 18 else font_path), size)
+        for size in sizes
     }
 
 
 class Game:
+    tutorial = None
+    return_to_menu = False
+
     def __init__(self):
         sdl2.SDL_SetWindowTitle(p2.window, "나만의 우주공방".encode("utf-8"))
         sdl2.SDL_SetHint(b"SDL_RENDER_SCALE_QUALITY", b"0")
@@ -112,6 +117,14 @@ class Game:
         self.grayscale_category_icons = {category: load_grayscale_image(ASSETS / filename)
                                          for category, filename in CATEGORY_ICON_ASSETS.items()}
         self.fonts = load_fonts()
+        windows_fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+        self.tutorial_fonts = load_fonts(
+            sizes=(18, 22),
+            preferred_paths=(windows_fonts / "NotoSansKR-VF.ttf",
+                             Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")),
+            use_bold=False,
+        )
+        sdl2.sdlttf.TTF_SetFontStyle(self.tutorial_fonts[22].font, sdl2.sdlttf.TTF_STYLE_BOLD)
         self.number_sprites = NumberSprites(ASSETS / 'ui_number_digits')
         self.player = Player()
         self.state = GameState(starter_equipment=True)
@@ -148,8 +161,11 @@ class Game:
         else:
             self.fonts[size].draw(x, y, text, color)
 
-    def reset_session(self):
-        self.state = GameState(starter_equipment=True)
+    def reset_session(self, tutorial=False):
+        duration = None if tutorial else SESSION_DURATION
+        self.state = GameState(starter_equipment=True, session_duration=duration)
+        self.tutorial = WorkshopTutorial(self.state) if tutorial else None
+        self.return_to_menu = False
         self.player = Player()
         self.active_station = None
         self.station_opened_at = None
@@ -163,7 +179,8 @@ class Game:
         self.customer_board.reset()
         self.enhancement_panel.reset()
         self.expedition = Expedition(self.state)
-        self.expedition.announce('재료 보관대에 시작 재료가 있습니다. 꺼내서 첫 장비를 제작하세요.')
+        if not tutorial:
+            self.expedition.announce('재료 보관대에 시작 재료가 있습니다. 꺼내서 첫 장비를 제작하세요.')
         self.next_drill_sound = 0.0
         self.navigation_open = False
         self.airlock.reset()
@@ -193,8 +210,11 @@ class Game:
             return
         station = nearest_station(self.player)
         if station is not None:
-            self.open_station(station)
-            return
+            if not self.tutorial or self.tutorial.allows_station(station):
+                self.open_station(station)
+                return
+            if not self.tutorial.equipping:
+                return
         self.inventory_open = True
         self.player.moving = False
         self.player.walk_time = 0.0
@@ -202,6 +222,8 @@ class Game:
         self.feedback = ""
 
     def open_station(self, station):
+        if self.tutorial and not self.tutorial.allows_station(station):
+            return
         self.active_station = station
         self.station_opened_at = perf_counter()
         self.player.moving = False
@@ -219,9 +241,31 @@ class Game:
         elif station.name == "강화 장치":
             self.enhancement_panel.reset()
 
+    def update_tutorial(self):
+        if self.tutorial is None:
+            return
+        self.tutorial.update(self.expedition)
+        if self.tutorial.complete:
+            now = self.state.clock()
+            self.state.session_started_at = now
+            self.state.session_end_at = now + SESSION_DURATION
+            self.tutorial = None
+            self.expedition.announce("튜토리얼 완료 · 공방 운영을 시작합니다.")
+
     def handle_events(self, events):
         self.state.finish_session()
         for event in events:
+            self.update_tutorial()
+            if self.tutorial:
+                if self.tutorial.handle_event(event, HEIGHT):
+                    self.update_tutorial()
+                    continue
+                if event.type == sdl2.SDL_KEYDOWN:
+                    if event.key == sdl2.SDLK_F5:
+                        self.reset_session(tutorial=True)
+                        break
+                    if event.key == sdl2.SDLK_F10:
+                        continue
             if event.type == sdl2.SDL_QUIT:
                 self.running = False
             elif self.state.result is not None:
@@ -247,22 +291,24 @@ class Game:
                     self.mouse = event.x, HEIGHT - event.y
             elif event.type == sdl2.SDL_KEYDOWN:
                 if event.key == sdl2.SDLK_F10:
-                    self.feedback_success, self.feedback = self.state.apply_cheat()
-                    self.customer_board.cancel_selection()
+                    if not self.tutorial:
+                        self.feedback_success, self.feedback = self.state.apply_cheat()
+                        self.customer_board.cancel_selection()
                 elif (self.active_station and self.active_station.name == "주문 게시판"
                       and self.customer_board.unit_action and event.key in (sdl2.SDLK_RETURN, sdl2.SDLK_ESCAPE)):
                     self.order_board_view.handle_key(event.key)
                 elif event.key == sdl2.SDLK_ESCAPE:
                     if self.active_station or self.inventory_open:
                         self.close_panel()
+                    elif self.tutorial:
+                        self.return_to_menu = True
+                        break
                     else:
                         self.running = False
                 elif event.key in (sdl2.SDLK_e, sdl2.SDLK_RETURN):
                     self.interact()
                 elif self.inventory_open:
                     continue
-                elif self.active_station and self.active_station.name == "장비 진열대":
-                    self.storage_panel.handle_key(event.key)
                 elif self.active_station and self.active_station.name == "주문 게시판":
                     self.order_board_view.handle_key(event.key)
                 elif self.active_station and self.active_station.name == "강화 장치":
@@ -282,7 +328,8 @@ class Game:
         if (self.selected_minion is None and not self.active_station
                 and not self.inventory_open and not self.navigation_open
                 and button == sdl2.SDL_BUTTON_LEFT and door_contains(DOOR_BOUNDS, x, y)):
-            self.airlock.open()
+            if self.tutorial is None or self.tutorial.allows_airlock:
+                self.airlock.open()
             return
         if self.selected_minion is not None:
             if button == sdl2.SDL_BUTTON_LEFT:
@@ -292,12 +339,14 @@ class Game:
                 and button == sdl2.SDL_BUTTON_LEFT and self.order_board_view.click_world(x, y)):
             return
         if (not self.active_station and not self.inventory_open and not self.navigation_open
+                and (self.tutorial is None)
                 and button == sdl2.SDL_BUTTON_LEFT and self.minion_view.handle_click(x, y)):
             return
         if (not self.active_station and not self.inventory_open
                 and button == sdl2.SDL_BUTTON_LEFT and contains(NAV_BUTTON, x, y)):
-            self.navigation_open = True
-            self.player.moving = False
+            if self.tutorial is None or self.tutorial.allows_navigation:
+                self.navigation_open = True
+                self.player.moving = False
             return
         if self.inventory_open:
             if button == sdl2.SDL_BUTTON_LEFT:
@@ -359,6 +408,7 @@ class Game:
                 self.feedback = ""
         if self.state.finish_session() is not None:
             return
+        self.update_tutorial()
         self.state.update_rentals()
         previous_order = self.state.current_order
         self.state.update_customers()
@@ -500,6 +550,8 @@ class Game:
         self.text(1091, 686, str(self.state.coins), 22, GOLD)
 
     def draw_session_timer(self):
+        if self.tutorial:
+            return
         remaining = ceil(self.state.session_remaining)
         minutes, seconds = divmod(remaining, 60)
         color = RED if remaining <= 60 else CREAM
@@ -531,6 +583,8 @@ class Game:
         if self.expedition.outside and self.state.result is None:
             self.surface_view.draw()
             self.customer_effects.draw()
+            if self.tutorial:
+                self.tutorial.draw(self)
             return
         self.background.draw(WIDTH / 2, HEIGHT / 2)
         self.airlock.draw_window()
@@ -556,13 +610,15 @@ class Game:
         elif self.active_station:
             controls = "↑ ↓ / W S 선택   E / ESC 닫기"
             if self.active_station.name == "장비 진열대":
-                controls = "↑ ↓ 종류   좌클릭 1개 / 우클릭 10개 / SHIFT+클릭 전체   E / ESC 닫기"
+                controls = "좌클릭 1개 / 우클릭 10개 / SHIFT+클릭 전체   E / ESC 닫기"
             elif self.active_station.name == "재료 보관대":
                 controls = "좌클릭 1개 / 우클릭 10개 / SHIFT+클릭 전체   E / ESC 닫기"
             elif self.active_station.name == "작업대":
                 controls = "TAB 작업대 전환   ↑ ↓ 장비 선택   재료 1·2·3   SPACE 제작 / 잠금 해제   E / ESC 닫기"
             elif self.active_station.name == "주문 게시판":
                 controls = "1 판매   2 대여   3 거절   TAB 대여 현황   E / ESC 닫기"
+                if self.tutorial and self.tutorial.practicing_rental:
+                    controls = "2 대여   TAB 대여 현황   E / ESC 닫기"
                 if self.state.current_order and self.state.current_order.customer == 'npc_tourist':
                     controls = "1 판매   3 거절   TAB 대여 현황   E / ESC 닫기"
                 if self.order_board_view.locked:
@@ -579,9 +635,11 @@ class Game:
             self.text(1002, 23, "ESC  시설 닫기", 15, MUTED)
         else:
             self.text(28, 23, "WASD / 방향키 이동    E 인벤토리 / 시설 이용", 15, MUTED)
-            self.text(1002, 23, "ESC  공방 나가기", 15, MUTED)
+            exit_label = "ESC  메뉴로" if self.tutorial else "ESC  공방 나가기"
+            self.text(1002, 23, exit_label, 15, MUTED)
         nearby = nearest_station(self.player)
-        if nearby and not self.active_station and not self.inventory_open:
+        if (nearby and not self.active_station and not self.inventory_open and not self.navigation_open
+                and (not self.tutorial or self.tutorial.allows_station(nearby))):
             self.text(483, 23, f"E / ENTER  {nearby.name} 이용", 18, GOLD)
         if self.inventory_open:
             self.inventory_panel.draw()
@@ -604,15 +662,20 @@ class Game:
             self.flight_panel.draw()
         else:
             if not self.active_station and not self.inventory_open:
-                self.draw_button(NAV_BUTTON, "행성 항로")
+                enabled = self.tutorial is None or self.tutorial.allows_navigation
+                self.draw_button(NAV_BUTTON, "행성 항로", enabled=enabled)
             self.surface_view.draw_notice()
         self.airlock.draw_dialogue()
         self.customer_effects.draw()
+        if self.tutorial:
+            self.tutorial.draw(self)
 
 
 class StartMenu:
-    PLAY = (510, 315, 770, 374)
-    QUIT = (510, 239, 770, 298)
+    BUTTONS = (
+        ("play", "Play", (510, 315, 770, 374), 0.15),
+        ("quit", "종료", (510, 239, 770, 298), 0.30),
+    )
     # Delay, starting position, and travel distance in the menu's sky.
     METEORS = (
         (0.35, (250, 688), (165, -133)),
@@ -627,36 +690,36 @@ class StartMenu:
         self.started_at = perf_counter()
 
     def button_positions(self, elapsed):
-        for label, bounds, delay in (("Play", self.PLAY, 0.15), ("종료", self.QUIT, 0.30)):
+        for action, label, bounds, delay in self.BUTTONS:
             if elapsed < delay:
                 continue
             progress = min(1, (elapsed - delay) / 0.45)
             offset = round(36 * (1 - progress) ** 3)
             left, bottom, right, top = bounds
-            yield label, (left, bottom - offset, right, top - offset)
+            yield action, label, (left, bottom - offset, right, top - offset)
 
     def handle_events(self, events):
         for event in events:
             if event.type == sdl2.SDL_QUIT:
                 self.game.running = False
-                return False
+                return None
             if event.type == sdl2.SDL_KEYDOWN:
                 if event.key == sdl2.SDLK_ESCAPE:
                     self.game.running = False
-                    return False
+                    return None
                 if event.key == sdl2.SDLK_RETURN:
-                    return True
+                    return "play"
             if event.type in (sdl2.SDL_MOUSEMOTION, sdl2.SDL_MOUSEBUTTONDOWN):
                 self.game.mouse = (event.x, HEIGHT - event.y)
             if event.type == sdl2.SDL_MOUSEBUTTONDOWN and event.button == sdl2.SDL_BUTTON_LEFT:
                 elapsed = perf_counter() - self.started_at
-                for label, bounds in self.button_positions(elapsed):
+                for action, _, bounds in self.button_positions(elapsed):
                     if contains(bounds, *self.game.mouse):
-                        if label == "Play":
-                            return True
-                        self.game.running = False
-                        return False
-        return False
+                        if action == "quit":
+                            self.game.running = False
+                            return None
+                        return action
+        return None
 
     def draw_meteors(self, elapsed):
         elapsed %= 8
@@ -706,7 +769,7 @@ class StartMenu:
         title_height = title_width * self.title.h / self.title.w
         self.title.draw(WIDTH / 2, 520 + 28 * remaining, title_width, title_height)
 
-        for label, bounds in self.button_positions(elapsed):
+        for _, label, bounds in self.button_positions(elapsed):
             game.draw_button(bounds, label)
 
 
@@ -745,8 +808,9 @@ def main():
             previous_time = current_time
             events = canvas_events()
             if menu is not None:
-                if menu.handle_events(events):
-                    game.reset_session()
+                action = menu.handle_events(events)
+                if action:
+                    game.reset_session(tutorial=True)
                     previous_time = perf_counter()
                     menu = None
                     game.draw()
@@ -754,7 +818,10 @@ def main():
                     menu.draw()
             else:
                 game.handle_events(events)
-                if game.running:
+                if game.return_to_menu:
+                    menu = StartMenu(game)
+                    menu.draw()
+                elif game.running:
                     game.update(dt)
                     game.draw()
             if game.running:

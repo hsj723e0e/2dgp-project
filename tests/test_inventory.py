@@ -153,14 +153,20 @@ class InventoryTests(unittest.TestCase):
         self.state.apply_cheat()
         self.assertEqual(len(self.state.storage_units["eq_drill_01"]), 5)
 
-    def test_cheat_skips_full_chests_and_moves_another_equipment_type(self):
-        self.state.storage_units["eq_drill_01"] = [self.state.new_equipment_unit("eq_drill_01") for _ in range(28)]
-        self.state.add_equipment("eq_drill_01", 4)
-        self.state.add_equipment("eq_suit_01", 5)
-        self.assertTrue(self.state.apply_cheat()[0])
-        self.assertEqual(len(self.state.storage_units["eq_drill_01"]), 28)
-        self.assertEqual(len(self.state.storage_units["eq_suit_01"]), 5)
-        self.assertEqual(self.state.inventory_used, 9)
+    def test_mixed_equipment_shares_one_capacity(self):
+        for equipment in ("eq_drill_01", "eq_suit_01"):
+            for _ in range(14):
+                self.state.add_equipment(equipment, 1)
+                unit, = self.state.available_units(equipment)
+                self.assertTrue(self.state.store_equipment(equipment, unit.identifier)[0])
+        self.assertEqual(self.state.chest_used, 28)
+        self.assertEqual({item.image for item in self.state.chest_items()}, {"eq_drill_01", "eq_suit_01"})
+        self.state.add_equipment("eq_oxygen_01", 9)
+        oxygen = self.state.available_units("eq_oxygen_01")
+        self.assertFalse(self.state.store_equipment("eq_oxygen_01", oxygen[0].identifier)[0])
+        self.assertFalse(self.state.apply_cheat()[0])
+        self.assertEqual(self.state.available_units("eq_oxygen_01"), oxygen)
+        self.assertEqual(self.state.chest_used, 28)
 
     def test_cheat_does_not_overfill_or_partially_move_items_when_storage_is_insufficient(self):
         self.state.storage_units["eq_drill_01"] = [self.state.new_equipment_unit("eq_drill_01") for _ in range(27)]

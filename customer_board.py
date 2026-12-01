@@ -188,7 +188,14 @@ class CustomerBoard:
         if order is not None:
             self.begin_selection("rent")
 
+    @property
+    def practicing_rental(self):
+        tutorial = getattr(self.game, "tutorial", None)
+        return tutorial is not None and tutorial.practicing_rental
+
     def sell(self):
+        if self.practicing_rental:
+            return
         state = self.game.state
         order = state.current_order
         if order is None:
@@ -196,6 +203,8 @@ class CustomerBoard:
         self.begin_selection("sell")
 
     def decline(self):
+        if self.practicing_rental:
+            return
         order = self.game.state.current_order
         if order is not None:
             self.game.feedback_success, self.game.feedback = self.game.state.decline_order(order.identifier)
@@ -259,7 +268,7 @@ class CustomerBoard:
             game.text(762, 301, '판매 ×1.3' if order.customer == 'npc_tourist' else '판매', 22, GOLD)
             draw_item_icon(game, 'coins', 782, 258, 36, 36)
             game.text(808, 258, str(value), 26, GOLD)
-            game.draw_button(SELL, '1 판매하기', available)
+            game.draw_button(SELL, '1 판매하기', available and not self.practicing_rental)
             if order.customer == 'npc_tourist':
                 game.text(780, 236, '판매 전용 손님', 15, MUTED)
             else:
@@ -275,7 +284,7 @@ class CustomerBoard:
                 game.draw_button(RENT, '2 대여하기', available)
             if reason and not game.feedback:
                 game.text(278, 224, reason, 15, GOLD)
-            game.draw_button(DECLINE, "3  거절하기")
+            game.draw_button(DECLINE, "3  거절하기", not self.practicing_rental)
         if game.feedback:
             game.text(278, 224, game.feedback, 15, CYAN if game.feedback_success else GOLD)
 

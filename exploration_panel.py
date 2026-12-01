@@ -72,6 +72,7 @@ class FlightPanel:
     def handle_click(self, x, y):
         game = self.game
         expedition = game.expedition
+        tutorial = getattr(game, "tutorial", None)
         if self.dispatch_open:
             self.dispatch_panel.handle_click(x, y)
             return
@@ -81,6 +82,8 @@ class FlightPanel:
                 expedition.announce(message)
                 return
         if contains(DISPATCH_BUTTON, x, y):
+            if tutorial is not None:
+                return
             self.dispatch_planet = expedition.destination
             self.dispatch_open = True
             game.feedback = ''
@@ -89,6 +92,8 @@ class FlightPanel:
         if contains(NAV_CLOSE, x, y):
             game.navigation_open = False
         elif contains(LAUNCH, x, y):
+            if tutorial is not None and not tutorial.allows_launch:
+                return
             success, reason = expedition.launch()
             if success:
                 game.navigation_open = False
@@ -97,7 +102,8 @@ class FlightPanel:
         elif not expedition.flying:
             for index, planet in enumerate(PLANETS):
                 if contains(planet_bounds(index), x, y):
-                    expedition.destination = planet
+                    if tutorial is None or tutorial.select_planet(planet):
+                        expedition.destination = planet
                     return
 
     def draw(self):
@@ -143,8 +149,10 @@ class FlightPanel:
             game.airlock.planets.draw_frame(frame, 940, 380,
                 300/game.airlock.planets.frames[frame]['frame']['w'])
         allowed, reason = expedition.launch_status()
+        tutorial = getattr(game, "tutorial", None)
+        allowed = allowed and (tutorial is None or tutorial.allows_launch)
         game.draw_button(LAUNCH, '비행 시작', allowed)
-        game.draw_button(DISPATCH_BUTTON, '미니언 파견', not game.state.session_over)
+        game.draw_button(DISPATCH_BUTTON, '미니언 파견', tutorial is None and not game.state.session_over)
         if expedition.destination.rare_resource:
             planet = expedition.destination
             draw_drop_notice(game, 204, f'채굴완료시 {planet.rare_chance:.0%} 확률로',

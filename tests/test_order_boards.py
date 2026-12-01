@@ -76,7 +76,7 @@ class OrderBoardTests(unittest.TestCase):
         self.assertEqual(self.state.rewards['item_chip'],1)
 
     def test_world_click_opens_correct_unlock_panel_and_space_unlocks(self):
-        game = SimpleNamespace(state=self.state,customer_board=Mock(),player=SimpleNamespace(moving=True,walk_time=2),feedback='',close_panel=Mock())
+        game = SimpleNamespace(state=self.state,tutorial=None,customer_board=Mock(),player=SimpleNamespace(moving=True,walk_time=2),feedback='',close_panel=Mock())
         game.open_station = Game.open_station.__get__(game)
         view = OrderBoardView(game)
         for index in (1,2):

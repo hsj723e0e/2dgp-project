@@ -120,7 +120,7 @@ def rental_success_probability(units):
 
 class GameState:
     def __init__(self, clock=monotonic, rng=None, session_duration=SESSION_DURATION, starter_equipment=False):
-        if not isfinite(session_duration) or session_duration <= 0:
+        if session_duration is not None and (not isfinite(session_duration) or session_duration <= 0):
             raise ValueError("Session duration must be a positive finite number")
         self.minions = [Minion(price) for price in MINION_PRICES]
         self.coins = 100
@@ -134,7 +134,8 @@ class GameState:
         self.clock = clock
         self.rng = rng if rng is not None else random.Random()
         self.session_started_at = self.clock()
-        self.session_end_at = self.session_started_at + session_duration
+        self.session_end_at = (float('inf') if session_duration is None
+                               else self.session_started_at + session_duration)
         self.rewards = {"item_chip": 0, "item_core": 0, "item_secret": 0}
         self.resource_storage = {image: 0 for image in (*self.materials, *self.rewards)}
         self.personal_equipment = {equipment: None for equipment in PERSONAL_IDS}
@@ -413,13 +414,8 @@ class GameState:
         missing = [image for image in resources
                    if self.resource_inventory(image)[image] == 0 and image not in self.reserved_craft_materials]
         needed = max(0, len(missing) - self.inventory_free)
-        to_store = []
-        for equipment in self.equipment:
-            space = max(0, CHEST_CAPACITY - len(self.storage_units[equipment]))
-            count = min(space, needed - len(to_store))
-            to_store.extend(self.available_units(equipment)[:count])
-            if len(to_store) == needed:
-                break
+        units = [unit for equipment in self.equipment for unit in self.available_units(equipment)]
+        to_store = units[:min(needed, max(0, CHEST_CAPACITY - self.chest_used))]
         if len(to_store) < needed:
             for material in resources:
                 if material not in missing:
@@ -463,23 +459,28 @@ class GameState:
                 items.append(InventoryItem(image, level=level))
         return tuple(items)
 
-    def chest_items(self, equipment):
+    @property
+    def chest_used(self):
+        return sum(map(len, self.storage_units.values()))
+
+    def chest_items(self, equipment=None):
+        groups = self.storage_units.values() if equipment is None else (self.storage_units[equipment],)
         return tuple(InventoryItem(unit.equipment, level=unit.level, unit_id=unit.identifier)
-                     for unit in self.storage_units[equipment])
+                     for group in groups for unit in group)
 
     def store_equipment(self, equipment, unit_id, quantity=1):
         if self.session_over:
             return False, "운영 시간이 종료되었습니다."
         if equipment not in self.storage_units:
-            return False, "존재하지 않는 보관함입니다."
+            return False, "진열대에는 판매·대여용 장비만 보관할 수 있습니다."
         unit = next((unit for unit in self.available_units(equipment)
                      if unit.identifier == unit_id), None)
         if unit is None:
-            return False, "선택한 종류의 장비만 보관할 수 있습니다."
-        if len(self.storage_units[equipment]) >= CHEST_CAPACITY:
+            return False, "가방에 있는 거래용 장비를 선택하세요."
+        if self.chest_used >= CHEST_CAPACITY:
             return False, "보관함 28칸이 가득 찼습니다."
         units = [unit] + [other for other in self.available_units(equipment) if other.identifier != unit_id]
-        count = min(transfer_quantity(len(units), quantity), CHEST_CAPACITY - len(self.storage_units[equipment]))
+        count = min(transfer_quantity(len(units), quantity), CHEST_CAPACITY - self.chest_used)
         if count < 1:
             return False, "이동할 장비 수량이 없습니다."
         moved = units[:count]
